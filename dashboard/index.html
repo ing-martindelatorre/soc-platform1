@@ -353,6 +353,30 @@
       <div class="card-update" id="upd-cpanel">—</div>
     </div>
 
+    <!-- VIGILANCIA DE CVEs -->
+    <a href="cve_watch.html" class="module-card hc-grey" id="card-cve">
+      <div class="card-header">
+        <div class="card-icon">🛡️</div>
+        <div class="card-right">
+          <div class="semaforo-badge sb-grey" id="health-cve">Sin datos</div>
+        </div>
+      </div>
+      <div class="card-title">Vigilancia de CVEs</div>
+      <div class="health-rows" id="rows-cve">
+        <div class="health-row"><span class="hl">KEV abiertos</span><span class="hv hv-m">—</span></div>
+      </div>
+      <div class="thresholds">
+        <span class="tg">🟢 0 abiertos</span> &nbsp;
+        <span class="ty">🟡 abiertos</span> &nbsp;
+        <span class="tr">🔴 KEV o críticos</span>
+      </div>
+      <div class="card-meta">
+        <div class="card-stat"><div class="val" id="val-cve">—</div><div class="lbl">tickets abiertos</div></div>
+        <div class="card-link">Ver →</div>
+      </div>
+      <div class="card-update" id="upd-cve">—</div>
+    </a>
+
   </div>
 
   <div class="section-title">Frecuencias de recolección</div>
@@ -556,8 +580,29 @@ async function loadStatus() {
   } catch(e) { /* sin datos aún */ }
 }
 
+// Vigilancia de CVEs: viene de la API (no de soc_status.json) y no entra al semáforo global
+async function loadCveSummary() {
+  try {
+    const res = await fetch('/api/cve/summary', { credentials: 'same-origin' });
+    if (!res.ok) return;
+    const s = await res.json();
+    const h = (s.open_kev || s.open_critical || s.overdue_kev) ? 'red' : s.open ? 'yellow' : 'green';
+    document.getElementById('card-cve').className = `module-card hc-${h}`;
+    const hEl = document.getElementById('health-cve');
+    hEl.textContent = healthLabel(h); hEl.className = `semaforo-badge sb-${h}`;
+    document.getElementById('val-cve').textContent = Number(s.open).toLocaleString();
+    const row = (label, val, bad) => `<div class="health-row"><span class="hl">${label}</span><span class="hv ${val ? bad : 'hv-g'}">${Number(val).toLocaleString()}</span></div>`;
+    document.getElementById('rows-cve').innerHTML =
+      row('KEV abiertos', s.open_kev, 'hv-r') + row('críticos abiertos', s.open_critical, 'hv-r') + row('nuevos 7 días', s.new_7d, 'hv-y');
+    if (s.last_poll_end) document.getElementById('upd-cve').textContent =
+      'Última búsqueda: ' + new Date(s.last_poll_end).toLocaleString('es-MX');
+  } catch (e) { /* sin datos aún */ }
+}
+
 loadStatus();
 setInterval(loadStatus, 5000);
+loadCveSummary();
+setInterval(loadCveSummary, 60000);
 </script>
 </body>
 </html>

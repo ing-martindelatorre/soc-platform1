@@ -148,6 +148,7 @@ Días que se conservan los datos (ver
 | Variable | Defecto | Uso |
 |---|---|---|
 | `IP_INTEL_CACHE_TTL_HOURS` | `168` (7 días) | Vigencia de la caché de reputación de IPs |
+| `NVD_API_KEY` | vacío | Opcional. API key gratuita de NVD para la vigilancia de CVEs: sube el límite de ~5 a ~50 peticiones cada 30 s |
 | `APP_NAME`, `APP_ENV` | `soc-platform`, `dev` | Declaradas en `Settings` |
 
 ## Plantilla mínima de `.env`

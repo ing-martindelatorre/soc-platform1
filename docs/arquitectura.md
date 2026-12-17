@@ -90,6 +90,9 @@ de configuración.
 | `cpanel_security_job` | `cpanel` modo `security` | cada 15 min, desfase de +5 min |
 | `cpanel_accounts_job` | `cpanel` modo `accounts` | cada 60 min |
 | `cpanel_logs_job` | `cpanel` modo `logs` | cada 30 min |
+| `cve_watch_inventory_job` | `cve_watch` modo `inventory` | cada 720 min (12 h) |
+| `cve_watch_poll_job` | `cve_watch` modo `poll` | cada 60 min, desfase de +3 min |
+| `cve_watch_reminders_job` | `cve_watch` modo `reminders` | cada 30 min, desfase de +10 min |
 
 Todos se registran con `max_instances=1` y `coalesce=True`: si una ejecución
 tarda más que el intervalo, no se solapa y las ejecuciones perdidas se

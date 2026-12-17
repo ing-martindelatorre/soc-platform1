@@ -104,6 +104,24 @@ JOB_DEFINITIONS: list[dict] = [
         "label": "Replicación remota",
         "default_schedule_type": "interval", "default_schedule_value": "10",
     },
+    {
+        "job_id": "cve_watch_inventory_job", "args": ["cve_watch"], "kwargs": {"mode": "inventory"},
+        "misfire_grace_time": 600, "start_offset_minutes": 1,
+        "label": "CVEs — Inventario de tecnología",
+        "default_schedule_type": "interval", "default_schedule_value": "720",
+    },
+    {
+        "job_id": "cve_watch_poll_job", "args": ["cve_watch"], "kwargs": {"mode": "poll"},
+        "misfire_grace_time": 600, "start_offset_minutes": 3,
+        "label": "CVEs — Búsqueda en NVD",
+        "default_schedule_type": "interval", "default_schedule_value": "60",
+    },
+    {
+        "job_id": "cve_watch_reminders_job", "args": ["cve_watch"], "kwargs": {"mode": "reminders"},
+        "misfire_grace_time": 300, "start_offset_minutes": 10,
+        "label": "CVEs — Recordatorios",
+        "default_schedule_type": "interval", "default_schedule_value": "30",
+    },
 ]
 
 JOB_DEFINITIONS_BY_ID: dict[str, dict] = {jd["job_id"]: jd for jd in JOB_DEFINITIONS}

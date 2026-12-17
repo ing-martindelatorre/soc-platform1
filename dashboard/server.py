@@ -1221,8 +1221,29 @@ class SOCHandler(SimpleHTTPRequestHandler):
             self.send_response(404)
             self.end_headers()
 
+    def _handle_cve_api(self, method: str) -> None:
+        """Vigilancia de CVEs: toda la lógica vive en app/modules/cve_watch/api.py."""
+        if not self._require_auth():
+            return
+        try:
+            body = self._read_body() if method in ("POST", "PUT") else {}
+        except (ValueError, UnicodeDecodeError):
+            self._send_json({"ok": False, "error": "JSON inválido"}, 400)
+            return
+        if not isinstance(body, dict):
+            self._send_json({"ok": False, "error": "JSON inválido"}, 400)
+            return
+        from app.modules.cve_watch.api import handle as cve_handle
+        parsed = urlparse(self.path)
+        status, payload = cve_handle(method, parsed.path, parse_qs(parsed.query), body)
+        self._send_json(payload, status)
+
     def _handle_api_get(self):
         path = self.path.split("?")[0]
+
+        if path.startswith("/api/cve/"):
+            self._handle_cve_api("GET")
+            return
 
         if path == "/api/config/session":
             self._send_json({"ok": self._is_authenticated()}, 200 if self._is_authenticated() else 401)
@@ -1402,6 +1423,10 @@ class SOCHandler(SimpleHTTPRequestHandler):
 
     def _handle_api_post(self):
         path = self.path.split("?")[0]
+
+        if path.startswith("/api/cve/"):
+            self._handle_cve_api("POST")
+            return
 
         if path == "/api/config/login":
             body     = self._read_body()
@@ -1612,6 +1637,9 @@ class SOCHandler(SimpleHTTPRequestHandler):
 
     def _handle_api_put(self):
         path = self.path.split("?")[0]
+        if path.startswith("/api/cve/"):
+            self._handle_cve_api("PUT")
+            return
         if not self._require_auth():
             return
         if path.startswith("/api/config/rules/"):
@@ -1778,6 +1806,9 @@ class SOCHandler(SimpleHTTPRequestHandler):
 
     def _handle_api_delete(self):
         path = self.path.split("?")[0]
+        if path.startswith("/api/cve/"):
+            self._handle_cve_api("DELETE")
+            return
         if not self._require_auth():
             return
         if path.startswith("/api/config/rules/"):

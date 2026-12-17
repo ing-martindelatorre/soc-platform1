@@ -147,6 +147,26 @@ except Exception as e:
     _replication = _FallbackReplication()
 
 # ---------------------------------------------------------------------------
+# Vigilancia de CVEs (NVD × inventario propio → tickets)
+# ---------------------------------------------------------------------------
+try:
+    from app.modules.cve_watch.service import run_cve_watch_pipeline
+
+    class _CveWatchPipeline:
+        name = "cve_watch"
+        def execute(self, **kwargs):
+            return run_cve_watch_pipeline(**kwargs)
+
+    _cve_watch = _CveWatchPipeline()
+except Exception as e:
+    logger.warning(f"[registry] CVE watch no disponible: {e}")
+    class _FallbackCveWatch:
+        name = "cve_watch"
+        def execute(self, **kwargs):
+            return {"ok": False, "module": "cve_watch", "error": "no disponible"}
+    _cve_watch = _FallbackCveWatch()
+
+# ---------------------------------------------------------------------------
 # Registro central
 # ---------------------------------------------------------------------------
 MODULES = {
@@ -156,6 +176,7 @@ MODULES = {
     "fortinet":    _fortinet,
     "cpanel":      _cpanel,
     "replication": _replication,
+    "cve_watch":   _cve_watch,
 }
 
 

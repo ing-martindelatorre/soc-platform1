@@ -1,0 +1,755 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="utf-8"/>
+  <meta name="viewport" content="width=device-width, initial-scale=1"/>
+  <title>Vigilancia de CVEs — SOC Platform</title>
+  <link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;700&family=Syne:wght@400;700;800&display=swap" rel="stylesheet"/>
+  <style>
+    :root {
+      --bg: #060910; --surface: #0c1320; --surface2: #101a2b; --border: #182436; --text: #c8d6e8; --muted: #3d5470;
+      --dim: #6c84a3; --accent: #00d4ff; --orange: #ff8c42; --green: #00e676; --red: #ff4d6d;
+      --yellow: #ffd166; --purple: #bd93f9;
+    }
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    body { font-family: 'Syne', sans-serif; background: var(--bg); color: var(--text); min-height: 100vh; padding: 28px; }
+    .wrap { max-width: 1500px; margin: 0 auto; }
+    .mono { font-family: 'JetBrains Mono', monospace; }
+    a { color: var(--accent); }
+
+    .header { display: flex; justify-content: space-between; align-items: flex-end; gap: 16px; flex-wrap: wrap;
+              margin-bottom: 20px; padding-bottom: 18px; border-bottom: 1px solid var(--border); }
+    .header h1 { font-size: 28px; font-weight: 800; color: #fff; letter-spacing: -0.5px; }
+    .header h1 span { color: var(--accent); }
+    .header p { font-family: 'JetBrains Mono', monospace; font-size: 12px; color: var(--muted); margin-top: 6px; }
+    .header-right { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
+    .pill { font-family: 'JetBrains Mono', monospace; font-size: 10px; padding: 6px 12px; border: 1px solid var(--border);
+            border-radius: 4px; color: var(--dim); text-decoration: none; text-transform: uppercase; letter-spacing: .06em;
+            background: transparent; cursor: pointer; }
+    .pill:hover { color: var(--text); }
+
+    .btn { font-family: 'JetBrains Mono', monospace; font-size: 11px; font-weight: 700; padding: 8px 14px; border-radius: 6px;
+           border: 1px solid var(--accent); background: var(--accent); color: #000; cursor: pointer; text-transform: uppercase; }
+    .btn.ghost { background: transparent; color: var(--accent); }
+    .btn.danger { border-color: var(--red); background: transparent; color: var(--red); }
+    .btn:disabled { opacity: .5; cursor: default; }
+    .btn.sm { padding: 4px 9px; font-size: 10px; }
+
+    .kpi-grid { display: grid; grid-template-columns: repeat(6, 1fr); gap: 12px; margin-bottom: 8px; }
+    .kpi { background: var(--surface); border: 1px solid var(--border); border-radius: 12px; padding: 16px; position: relative; overflow: hidden; }
+    .kpi::after { content: ''; position: absolute; top: 0; left: 0; right: 0; height: 2px; background: var(--accent); opacity: .45; }
+    .kpi.red::after { background: var(--red); } .kpi.orange::after { background: var(--orange); }
+    .kpi.green::after { background: var(--green); } .kpi.purple::after { background: var(--purple); }
+    .kpi-label { font-family: 'JetBrains Mono', monospace; font-size: 10px; color: var(--dim); text-transform: uppercase; letter-spacing: .08em; margin-bottom: 8px; }
+    .kpi-value { font-size: 28px; font-weight: 800; color: #fff; line-height: 1.1; }
+    .meta { font-family: 'JetBrains Mono', monospace; font-size: 11px; color: var(--dim); margin-bottom: 16px; }
+    .meta b { color: var(--text); font-weight: 400; }
+
+    .tabs { display: flex; gap: 2px; border-bottom: 1px solid var(--border); margin-bottom: 14px; flex-wrap: wrap; }
+    .tab { font-family: 'JetBrains Mono', monospace; font-size: 11px; padding: 9px 16px; cursor: pointer; color: var(--dim);
+           border-bottom: 2px solid transparent; text-transform: uppercase; letter-spacing: .06em; }
+    .tab:hover { color: var(--text); }
+    .tab.active { color: var(--accent); border-bottom-color: var(--accent); }
+
+    .panel { background: var(--surface); border: 1px solid var(--border); border-radius: 12px; padding: 18px; }
+    .filters { display: flex; gap: 10px; align-items: center; flex-wrap: wrap; margin-bottom: 12px; }
+    .filters label, .lbl { font-family: 'JetBrains Mono', monospace; font-size: 10px; color: var(--dim); text-transform: uppercase; letter-spacing: .08em; }
+    input, select, textarea { font-family: 'JetBrains Mono', monospace; font-size: 12px; background: var(--bg); color: var(--text);
+                              border: 1px solid var(--border); border-radius: 6px; padding: 7px 9px; }
+    input:focus, select:focus, textarea:focus { outline: none; border-color: var(--accent); }
+    textarea { width: 100%; resize: vertical; min-height: 60px; }
+    .status { font-family: 'JetBrains Mono', monospace; font-size: 11px; color: var(--dim); margin-left: auto; }
+    .status.err { color: var(--red); }
+
+    .table-wrap { overflow-x: auto; max-height: 66vh; overflow-y: auto; }
+    table { width: 100%; border-collapse: collapse; font-size: 12px; }
+    th { font-family: 'JetBrains Mono', monospace; font-size: 10px; color: var(--dim); text-transform: uppercase; letter-spacing: .06em;
+         text-align: left; padding: 8px 10px; border-bottom: 1px solid var(--border); position: sticky; top: 0; background: var(--surface);
+         white-space: nowrap; z-index: 1; }
+    td { padding: 7px 10px; border-bottom: 1px solid rgba(24,36,54,.6); vertical-align: top; }
+    td.num, th.num { text-align: right; }
+    tr.click { cursor: pointer; }
+    tr.click:hover td { background: rgba(0,212,255,.05); }
+    .sub { color: var(--dim); font-size: 10px; font-family: 'JetBrains Mono', monospace; margin-top: 3px; }
+    .tag { display: inline-block; font-family: 'JetBrains Mono', monospace; font-size: 10px; padding: 2px 7px; border-radius: 4px;
+           background: rgba(0,212,255,.08); color: var(--accent); margin: 0 4px 3px 0; white-space: nowrap; }
+    .tag.kev { background: rgba(255,77,109,.18); color: var(--red); font-weight: 700; }
+    .tag.critical { background: rgba(255,77,109,.1); color: var(--red); }
+    .tag.high { background: rgba(255,140,66,.1); color: var(--orange); }
+    .tag.other { background: rgba(108,132,163,.12); color: var(--dim); }
+    .tag.green { background: rgba(0,230,118,.08); color: var(--green); }
+    .tag.yellow { background: rgba(255,209,102,.1); color: var(--yellow); }
+    .tag.purple { background: rgba(189,147,249,.12); color: var(--purple); }
+    .empty { color: var(--dim); font-family: 'JetBrains Mono', monospace; font-size: 12px; text-align: center; padding: 24px 0; }
+    .hidden { display: none !important; }
+
+    .bulk { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; background: var(--surface2); border: 1px solid var(--accent);
+            border-radius: 8px; padding: 10px 12px; margin-bottom: 12px; }
+    .bulk input[type=text] { width: 180px; }
+
+    /* Modal */
+    .overlay { position: fixed; inset: 0; background: rgba(0,0,0,.65); display: flex; justify-content: center; align-items: flex-start;
+               padding: 40px 16px; overflow-y: auto; z-index: 50; }
+    .modal { background: var(--surface); border: 1px solid var(--border); border-radius: 12px; width: 100%; max-width: 980px; padding: 22px; }
+    .modal h2 { color: #fff; font-size: 20px; margin-bottom: 6px; }
+    .modal h3 { font-family: 'JetBrains Mono', monospace; font-size: 11px; color: var(--accent); text-transform: uppercase;
+                letter-spacing: .1em; margin: 18px 0 8px; }
+    .modal h3::before { content: '// '; color: var(--muted); }
+    .modal-head { display: flex; justify-content: space-between; gap: 12px; align-items: flex-start; }
+    .desc { font-size: 13px; line-height: 1.5; color: var(--text); white-space: pre-wrap; }
+    .grid2 { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+    .grid3 { display: grid; grid-template-columns: repeat(3, 1fr); gap: 12px; }
+    .field { display: flex; flex-direction: column; gap: 5px; }
+    .field input, .field select { width: 100%; }
+    .help { font-family: 'JetBrains Mono', monospace; font-size: 10px; color: var(--dim); }
+    .event { border-left: 2px solid var(--border); padding: 4px 0 8px 12px; font-size: 12px; }
+    .event .when { font-family: 'JetBrains Mono', monospace; font-size: 10px; color: var(--dim); }
+    .event .note { white-space: pre-wrap; margin-top: 2px; }
+    .resolution { background: rgba(0,230,118,.06); border: 1px solid rgba(0,230,118,.25); border-radius: 8px; padding: 12px; font-size: 13px; white-space: pre-wrap; }
+    .msg { font-family: 'JetBrains Mono', monospace; font-size: 11px; margin-top: 8px; }
+    .msg.err { color: var(--red); } .msg.ok { color: var(--green); }
+    .cpe-results { max-height: 180px; overflow-y: auto; margin-top: 6px; }
+    .cpe-results div { font-family: 'JetBrains Mono', monospace; font-size: 11px; padding: 4px 6px; cursor: pointer; border-radius: 4px; }
+    .cpe-results div:hover { background: rgba(0,212,255,.08); }
+
+    @media (max-width: 1100px) { .kpi-grid { grid-template-columns: repeat(3, 1fr); } .grid2, .grid3 { grid-template-columns: 1fr; } }
+  </style>
+</head>
+<body>
+<div class="wrap">
+
+  <div class="header">
+    <div>
+      <h1>VIGILANCIA DE <span>CVEs</span></h1>
+      <p>Vulnerabilidades publicadas en NVD que afectan a tecnología que usamos — un ticket por CVE hasta documentar la mitigación</p>
+    </div>
+    <div class="header-right">
+      <button class="btn" id="btn-poll" onclick="runNow('poll')">Buscar ahora</button>
+      <button class="btn ghost" id="btn-inv" onclick="runNow('inventory')">Actualizar inventario</button>
+      <a class="pill" href="index.html">← SOC</a>
+    </div>
+  </div>
+
+  <div class="kpi-grid" id="kpis"></div>
+  <div class="meta" id="meta">cargando…</div>
+
+  <div class="tabs">
+    <div class="tab active" data-tab="tickets" onclick="showTab('tickets')">Tickets</div>
+    <div class="tab" data-tab="products" onclick="showTab('products')">Productos vigilados</div>
+    <div class="tab" data-tab="inventory" onclick="showTab('inventory')">Inventario detectado</div>
+    <div class="tab" data-tab="config" onclick="showTab('config')">Configuración</div>
+  </div>
+
+  <!-- ── TICKETS ─────────────────────────────────────────────────────────── -->
+  <div id="tab-tickets" class="panel">
+    <form class="filters" onsubmit="event.preventDefault(); loadTickets()">
+      <label for="f-status">Estado</label>
+      <select id="f-status" onchange="loadTickets()">
+        <option value="open">Abiertos y en proceso</option>
+        <option value="closed">Cerrados</option>
+        <option value="all">Todos</option>
+        <option value="abierto">Solo abiertos</option>
+        <option value="en_proceso">Solo en proceso</option>
+        <option value="mitigado">Mitigados</option>
+        <option value="no_aplica">No aplica</option>
+        <option value="riesgo_aceptado">Riesgo aceptado</option>
+      </select>
+      <label for="f-priority">Prioridad</label>
+      <select id="f-priority" onchange="loadTickets()">
+        <option value="">Todas</option><option value="kev">KEV</option><option value="critical">Crítica</option>
+        <option value="high">Alta</option><option value="other">Media/baja</option>
+      </select>
+      <label for="f-category">Categoría</label>
+      <select id="f-category" onchange="loadTickets()"><option value="">Todas</option></select>
+      <input id="f-q" maxlength="100" placeholder="CVE, producto, equipo, texto…" style="width:240px"/>
+      <button class="btn" type="submit">Buscar</button>
+      <span class="status" id="t-status"></span>
+    </form>
+
+    <div class="bulk hidden" id="bulk">
+      <span class="lbl"><span id="bulk-n">0</span> seleccionados →</span>
+      <select id="bulk-status"></select>
+      <input type="text" id="bulk-assigned" placeholder="Responsable (opcional)" maxlength="120"/>
+      <input type="text" id="bulk-actor" placeholder="Tu nombre" maxlength="120"/>
+      <input type="text" id="bulk-note" placeholder="Cómo se mitigó (obligatorio al cerrar)" maxlength="4000" style="flex:1;min-width:260px"/>
+      <button class="btn" onclick="applyBulk()">Aplicar</button>
+      <button class="btn ghost" onclick="clearSelection()">Cancelar</button>
+      <span class="msg" id="bulk-msg"></span>
+    </div>
+
+    <div class="table-wrap">
+      <table>
+        <thead><tr>
+          <th><input type="checkbox" id="sel-all" onclick="toggleAll(this.checked)"/></th>
+          <th>CVE</th><th>Prioridad</th><th class="num">CVSS</th><th class="num">EPSS</th>
+          <th>Producto</th><th class="num">Activos</th><th>Estado</th><th>Abierto</th><th class="num">Avisos</th>
+        </tr></thead>
+        <tbody id="t-body"></tbody>
+      </table>
+    </div>
+  </div>
+
+  <!-- ── PRODUCTOS ───────────────────────────────────────────────────────── -->
+  <div id="tab-products" class="panel hidden">
+    <div class="filters">
+      <button class="btn" onclick="openProduct()">+ Agregar producto</button>
+      <span class="help">Un CVE abre ticket si NVD lo asocia a uno de estos productos y alguna versión del inventario está afectada (o no se puede verificar).</span>
+      <span class="status" id="p-status"></span>
+    </div>
+    <div class="table-wrap">
+      <table>
+        <thead><tr>
+          <th>Producto</th><th>Categoría</th><th>Cómo se reconoce en NVD</th><th>Inventario</th>
+          <th class="num">Activos</th><th>Versiones</th><th>Umbral</th><th class="num">Tickets abiertos</th><th>Activo</th>
+        </tr></thead>
+        <tbody id="p-body"></tbody>
+      </table>
+    </div>
+  </div>
+
+  <!-- ── INVENTARIO ──────────────────────────────────────────────────────── -->
+  <div id="tab-inventory" class="panel hidden">
+    <form class="filters" onsubmit="event.preventDefault(); loadInventory()">
+      <input id="i-q" maxlength="100" placeholder="Producto, fabricante o equipo" style="width:260px"/>
+      <label><input type="checkbox" id="i-unwatched" onchange="loadInventory()"/> solo lo que no se vigila</label>
+      <button class="btn" type="submit">Buscar</button>
+      <span class="status" id="i-status"></span>
+    </form>
+    <p class="help" style="margin-bottom:10px">Lo que detectan SentinelOne (SO y aplicaciones instaladas), Nmap, FortiGate y cPanel. Usa «Vigilar» para agregar un producto a la vigilancia.</p>
+    <div class="table-wrap">
+      <table>
+        <thead><tr><th>Producto</th><th>Fabricante</th><th>Fuente</th><th class="num">Equipos</th><th>Versiones</th><th>Vigilado por</th><th></th></tr></thead>
+        <tbody id="i-body"></tbody>
+      </table>
+    </div>
+  </div>
+
+  <!-- ── CONFIGURACIÓN ───────────────────────────────────────────────────── -->
+  <div id="tab-config" class="panel hidden">
+    <h3 class="lbl" style="color:var(--accent);margin-bottom:12px">Cuándo abrir un ticket</h3>
+    <div class="grid3">
+      <div class="field"><span class="lbl">CVSS mínimo (global)</span><input id="c-min" type="number" step="0.1" min="0" max="10"/>
+        <span class="help">Los CVE en CISA KEV siempre abren ticket. Cada producto puede tener su propio umbral.</span></div>
+      <div class="field"><span class="lbl">Antigüedad máxima del CVE (días)</span><input id="c-age" type="number" min="1" max="3650"/>
+        <span class="help">Ignora CVEs viejos que NVD solo re-editó (salvo que entren a KEV).</span></div>
+      <div class="field"><span class="lbl">Primera búsqueda (días hacia atrás)</span><input id="c-lookback" type="number" min="1" max="30"/></div>
+    </div>
+    <h3 class="lbl" style="color:var(--accent);margin:18px 0 12px">Recordatorios (horas entre correos mientras el ticket siga abierto)</h3>
+    <div class="grid3" style="grid-template-columns:repeat(5,1fr)">
+      <div class="field"><span class="lbl">KEV</span><input id="c-rh-kev" type="number" min="1" max="720"/></div>
+      <div class="field"><span class="lbl">Crítica</span><input id="c-rh-critical" type="number" min="1" max="720"/></div>
+      <div class="field"><span class="lbl">Alta</span><input id="c-rh-high" type="number" min="1" max="720"/></div>
+      <div class="field"><span class="lbl">Media/baja</span><input id="c-rh-other" type="number" min="1" max="720"/></div>
+      <div class="field"><span class="lbl">Enviar correos</span>
+        <label class="help"><input type="checkbox" id="c-notify"/> notificaciones activas</label></div>
+    </div>
+    <h3 class="lbl" style="color:var(--accent);margin:18px 0 12px">Destinatarios por categoría</h3>
+    <p class="help" style="margin-bottom:10px">Separa los correos con coma. Un ticket va a las categorías de sus productos; si ninguna tiene correos, va a la lista general.</p>
+    <div class="grid3" id="c-cats"></div>
+    <div class="grid2" style="margin-top:12px">
+      <div class="field"><span class="lbl">Lista general (respaldo)</span><textarea id="c-default" rows="2"></textarea></div>
+      <div class="field"><span class="lbl">Proveedores que no usamos</span><textarea id="c-excluded" rows="2"></textarea>
+        <span class="help">Ej. oracle. Se ignoran en coincidencias por palabra clave y se marcan en el inventario.</span></div>
+    </div>
+    <div style="margin-top:16px;display:flex;gap:10px;align-items:center">
+      <button class="btn" onclick="saveConfig()">Guardar configuración</button>
+      <span class="msg" id="c-msg"></span>
+    </div>
+  </div>
+
+</div>
+
+<!-- Modal ticket -->
+<div class="overlay hidden" id="ticket-overlay" onclick="if(event.target===this) closeTicket()">
+  <div class="modal" id="ticket-modal"></div>
+</div>
+
+<!-- Modal producto -->
+<div class="overlay hidden" id="product-overlay" onclick="if(event.target===this) closeProduct()">
+  <div class="modal">
+    <div class="modal-head"><h2 id="pf-title">Producto vigilado</h2><button class="pill" onclick="closeProduct()">Cerrar ✕</button></div>
+    <input type="hidden" id="pf-id"/>
+    <div class="grid2" style="margin-top:12px">
+      <div class="field"><span class="lbl">Nombre</span><input id="pf-name" maxlength="120"/></div>
+      <div class="field"><span class="lbl">Categoría</span><select id="pf-category"></select></div>
+    </div>
+    <h3>Cómo reconocerlo en NVD</h3>
+    <div class="grid2">
+      <div class="field"><span class="lbl">CPE proveedor:producto (uno por línea, admite * al final)</span>
+        <textarea id="pf-cpes" rows="3" placeholder="sap:business_one*"></textarea>
+        <div style="display:flex;gap:6px"><input id="pf-cpe-q" placeholder="buscar CPE en NVD (ej. business one)" style="flex:1"/>
+          <button class="btn ghost sm" type="button" onclick="searchCpe()">Buscar</button></div>
+        <div class="cpe-results" id="pf-cpe-results"></div></div>
+      <div class="field"><span class="lbl">Palabras clave en la descripción (una por línea)</span>
+        <textarea id="pf-keywords" rows="3" placeholder="SAP Business One"></textarea>
+        <span class="help">Se usan mientras NVD no asigna CPEs (se confirman con CVE.org) o si el CVE trae CPEs del mismo proveedor.</span>
+        <span class="lbl" style="margin-top:6px">Excluir si la descripción menciona</span>
+        <textarea id="pf-exclude" rows="2" placeholder="ingress-nginx"></textarea></div>
+    </div>
+    <h3>Cómo encontrarlo en el inventario</h3>
+    <div class="grid2">
+      <div class="field"><span class="lbl">Patrones de nombre (ILIKE, uno por línea; "!" excluye)</span>
+        <textarea id="pf-patterns" rows="3" placeholder="%SAP Business One%"></textarea>
+        <span class="help">% = cualquier texto, _ = un carácter. Ej. %Veeam%, !%Native Client%</span></div>
+      <div class="field"><span class="lbl">Versiones declaradas a mano (si no se detecta solo)</span>
+        <textarea id="pf-versions" rows="3" placeholder="10.0.2406"></textarea></div>
+    </div>
+    <div class="grid3" style="margin-top:12px">
+      <div class="field"><span class="lbl">CVSS mínimo (vacío = global)</span><input id="pf-min" type="number" step="0.1" min="0" max="10"/></div>
+      <div class="field"><span class="lbl">Opciones</span>
+        <label class="help"><input type="checkbox" id="pf-only-kev"/> solo si se explota activamente (KEV)</label>
+        <label class="help"><input type="checkbox" id="pf-enabled" checked/> vigilancia activa</label></div>
+      <div class="field"><span class="lbl">Notas</span><input id="pf-notes" maxlength="500"/></div>
+    </div>
+    <div style="margin-top:16px;display:flex;gap:10px;align-items:center">
+      <button class="btn" onclick="saveProduct()">Guardar</button>
+      <button class="btn danger hidden" id="pf-delete" onclick="deleteProduct()">Eliminar</button>
+      <span class="msg" id="pf-msg"></span>
+    </div>
+  </div>
+</div>
+
+<script>
+const PRIORITY = { kev: 'KEV', critical: 'Crítica', high: 'Alta', other: 'Media/baja' };
+const STATUS_TAG = { abierto: 'kev', en_proceso: 'yellow', mitigado: 'green', no_aplica: 'other', riesgo_aceptado: 'purple' };
+const ASSET_STATUS = { afectado: ['Versión afectada', 'critical'], version_desconocida: ['Verificar versión', 'yellow'],
+                       sin_verificar: ['Verificar (sin rangos)', 'yellow'] };
+const SOURCE = { s1_app: 'S1 app', s1_os: 'S1 SO', nmap: 'Nmap', fortinet: 'FortiGate', cpanel: 'cPanel', manual: 'Manual' };
+let CATEGORIES = {}, STATUSES = {}, tickets = [], selected = new Set(), currentTicket = null, products = [];
+
+function esc(v) {
+  return String(v ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+}
+function safeUrl(u) { return /^https?:\/\//i.test(u || '') ? u : '#'; }
+function fmtDate(v) { return v ? new Date(v).toLocaleString('es-MX', { dateStyle: 'short', timeStyle: 'short' }) : '—'; }
+function ageDays(v) { if (!v) return '—'; const d = Math.floor((Date.now() - new Date(v)) / 86400000); return d === 0 ? 'hoy' : `${d} d`; }
+function lines(v) { return String(v || '').split('\n').map(s => s.trim()).filter(Boolean); }
+
+async function api(path, opts = {}) {
+  const res = await fetch(path, {
+    credentials: 'same-origin',
+    headers: { 'Content-Type': 'application/json' },
+    ...opts,
+    body: opts.body ? JSON.stringify(opts.body) : undefined,
+  });
+  if (res.status === 401) { location.href = 'config.html?next=' + encodeURIComponent(location.pathname + location.search); throw new Error('Sesión expirada'); }
+  const data = await res.json().catch(() => ({ ok: false, error: 'Respuesta inválida del servidor' }));
+  if (!res.ok || data.ok === false) throw new Error(data.error || `HTTP ${res.status}`);
+  return data;
+}
+
+function showTab(name) {
+  document.querySelectorAll('.tab').forEach(t => t.classList.toggle('active', t.dataset.tab === name));
+  ['tickets', 'products', 'inventory', 'config'].forEach(t => document.getElementById('tab-' + t).classList.toggle('hidden', t !== name));
+  if (name === 'products') loadProducts();
+  if (name === 'inventory') loadInventory();
+  if (name === 'config') loadConfig();
+}
+
+// ── Resumen ────────────────────────────────────────────────────────────────
+async function loadSummary() {
+  try {
+    const s = await api('/api/cve/summary');
+    const k = (label, value, cls = '') => `<div class="kpi ${cls}"><div class="kpi-label">${label}</div><div class="kpi-value">${esc(value)}</div></div>`;
+    document.getElementById('kpis').innerHTML =
+      k('Abiertos', s.open, s.open ? 'orange' : 'green') +
+      k('KEV abiertos', s.open_kev, s.open_kev ? 'red' : 'green') +
+      k('Críticos abiertos', s.open_critical, s.open_critical ? 'red' : '') +
+      k('Altos abiertos', s.open_high, '') +
+      k('KEV vencidos (CISA)', s.overdue_kev, s.overdue_kev ? 'red' : 'green') +
+      k('Cerrados 30 días', s.closed_30d, 'green');
+    document.getElementById('meta').innerHTML =
+      `Última búsqueda en NVD: <b>${fmtDate(s.last_poll_end)}</b> · Inventario: <b>${esc(s.inventory_rows)}</b> registros, ` +
+      `actualizado <b>${fmtDate(s.inventory_updated)}</b> · Productos vigilados: <b>${esc(s.watched_products)}</b> · Nuevos en 7 días: <b>${esc(s.new_7d)}</b>`;
+  } catch (e) { document.getElementById('meta').textContent = 'Error: ' + e.message; }
+}
+
+// ── Tickets ────────────────────────────────────────────────────────────────
+async function loadTickets() {
+  const st = document.getElementById('t-status');
+  st.textContent = 'cargando…'; st.className = 'status';
+  const qs = new URLSearchParams({
+    status: document.getElementById('f-status').value, priority: document.getElementById('f-priority').value,
+    category: document.getElementById('f-category').value, q: document.getElementById('f-q').value.trim(),
+  });
+  try {
+    tickets = (await api('/api/cve/tickets?' + qs)).tickets;
+    st.textContent = `${tickets.length} tickets`;
+  } catch (e) { tickets = []; st.textContent = e.message; st.className = 'status err'; }
+  clearSelection();
+  renderTickets();
+}
+
+function renderTickets() {
+  const body = document.getElementById('t-body');
+  if (!tickets.length) { body.innerHTML = '<tr><td colspan="10" class="empty">Sin tickets con estos filtros</td></tr>'; return; }
+  body.innerHTML = tickets.map(t => `
+    <tr class="click" onclick="openTicket(${t.id})">
+      <td onclick="event.stopPropagation()"><input type="checkbox" ${selected.has(t.id) ? 'checked' : ''} onchange="toggleSel(${t.id}, this.checked)"/></td>
+      <td><span class="mono" style="color:#fff">${esc(t.cve_id)}</span><div class="sub" style="max-width:460px">${esc(t.title)}</div></td>
+      <td><span class="tag ${esc(t.priority)}">${esc(PRIORITY[t.priority] || t.priority)}</span>${t.kev_ransomware ? '<span class="tag kev">ransomware</span>' : ''}
+          ${t.kev_due_date ? `<div class="sub">CISA: ${esc(t.kev_due_date)}</div>` : ''}</td>
+      <td class="num mono">${t.cvss_score ?? '—'}</td>
+      <td class="num mono">${t.epss != null ? (t.epss * 100).toFixed(1) + '%' : '—'}</td>
+      <td>${(t.products || []).map(p => `<span class="tag">${esc(p)}</span>`).join('')}<div class="sub">${esc(CATEGORIES[t.category] || t.category || '')}</div></td>
+      <td class="num mono">${esc(t.asset_count)}</td>
+      <td><span class="tag ${STATUS_TAG[t.status] || ''}">${esc(STATUSES[t.status] || t.status)}</span>
+          ${t.assigned_to ? `<div class="sub">${esc(t.assigned_to)}</div>` : ''}</td>
+      <td class="mono">${ageDays(t.created_at)}<div class="sub">${t.published_at ? 'pub. ' + esc(String(t.published_at).slice(0, 10)) : ''}</div></td>
+      <td class="num mono">${esc(t.notify_count)}</td>
+    </tr>`).join('');
+}
+
+function toggleSel(id, on) { on ? selected.add(id) : selected.delete(id); updateBulk(); }
+function toggleAll(on) { selected = new Set(on ? tickets.map(t => t.id) : []); renderTickets(); updateBulk(); }
+function clearSelection() { selected.clear(); document.getElementById('sel-all').checked = false; renderTickets(); updateBulk(); }
+function updateBulk() {
+  document.getElementById('bulk').classList.toggle('hidden', !selected.size);
+  document.getElementById('bulk-n').textContent = selected.size;
+  document.getElementById('bulk-msg').textContent = '';
+}
+
+function statusOptions(current) {
+  return Object.entries(STATUSES).map(([k, v]) => `<option value="${esc(k)}" ${k === current ? 'selected' : ''}>${esc(v)}</option>`).join('');
+}
+function actorName() { return localStorage.getItem('cve_actor') || ''; }
+function rememberActor(v) { if (v) localStorage.setItem('cve_actor', v); }
+
+async function applyBulk() {
+  const msg = document.getElementById('bulk-msg');
+  const actor = document.getElementById('bulk-actor').value.trim();
+  rememberActor(actor);
+  try {
+    const r = await api('/api/cve/tickets/status', { method: 'POST', body: {
+      ids: [...selected], status: document.getElementById('bulk-status').value,
+      note: document.getElementById('bulk-note').value, actor,
+      assigned_to: document.getElementById('bulk-assigned').value || null } });
+    document.getElementById('bulk-note').value = '';
+    await Promise.all([loadTickets(), loadSummary()]);
+    document.getElementById('t-status').textContent = `${r.updated} tickets actualizados`;
+  } catch (e) { msg.textContent = e.message; msg.className = 'msg err'; }
+}
+
+async function openTicket(id) {
+  document.getElementById('ticket-overlay').classList.remove('hidden');
+  const m = document.getElementById('ticket-modal');
+  m.innerHTML = '<div class="empty">cargando…</div>';
+  try {
+    currentTicket = (await api('/api/cve/tickets/' + id)).ticket;
+    history.replaceState(null, '', '?ticket=' + id);
+    renderTicket();
+  } catch (e) { m.innerHTML = `<div class="msg err">${esc(e.message)}</div>`; }
+}
+
+function closeTicket() {
+  document.getElementById('ticket-overlay').classList.add('hidden');
+  history.replaceState(null, '', location.pathname);
+  currentTicket = null;
+}
+
+function renderTicket() {
+  const t = currentTicket;
+  const closed = ['mitigado', 'no_aplica', 'riesgo_aceptado'].includes(t.status);
+  const assets = t.affected_assets || [];
+  const how = { cpe: 'CPE de NVD', cna: 'Registro del fabricante (CVE.org)', keyword: 'Palabra clave en la descripción' };
+  document.getElementById('ticket-modal').innerHTML = `
+    <div class="modal-head">
+      <div>
+        <h2><span class="mono">${esc(t.cve_id)}</span></h2>
+        <div>${esc(t.title)}</div>
+        <div style="margin-top:8px">
+          <span class="tag ${esc(t.priority)}">${esc(PRIORITY[t.priority] || t.priority)}</span>
+          <span class="tag ${STATUS_TAG[t.status] || ''}">${esc(STATUSES[t.status] || t.status)}</span>
+          ${t.in_kev ? '<span class="tag kev">Explotada activamente (CISA KEV)</span>' : ''}
+          ${t.kev_ransomware ? '<span class="tag kev">Usada en ransomware</span>' : ''}
+        </div>
+      </div>
+      <button class="pill" onclick="closeTicket()">Cerrar ✕</button>
+    </div>
+
+    <div class="grid3" style="margin-top:14px">
+      <div><div class="lbl">CVSS</div><div class="mono" style="color:#fff">${t.cvss_score ?? 'pendiente'} ${t.cvss_version ? '(v' + esc(t.cvss_version) + ')' : ''}</div>
+        <div class="sub">${esc(t.cvss_vector || '')}</div></div>
+      <div><div class="lbl">EPSS (prob. de explotación 30 días)</div><div class="mono" style="color:#fff">${t.epss != null ? (t.epss * 100).toFixed(2) + '%' : '—'}</div>
+        <div class="sub">${t.epss_percentile != null ? 'percentil ' + (t.epss_percentile * 100).toFixed(0) : ''}</div></div>
+      <div><div class="lbl">Fechas</div><div class="sub">Publicado: ${fmtDate(t.published_at)}<br>Ticket: ${fmtDate(t.created_at)}<br>
+        Último aviso: ${fmtDate(t.last_notified_at)} (${esc(t.notify_count)} avisos)</div></div>
+    </div>
+
+    ${t.in_kev ? `<h3>CISA KEV</h3><div class="desc">Agregado: ${esc(t.kev_date_added || '—')} · Fecha límite de remediación (agencias EE.UU.): <b>${esc(t.kev_due_date || '—')}</b>
+      ${t.kev_required_action ? '\nAcción requerida: ' + esc(t.kev_required_action) : ''}</div>` : ''}
+
+    <h3>Descripción</h3><div class="desc">${esc(t.description)}</div>
+
+    <h3>Por qué nos afecta</h3>
+    <div>${(t.matched_products || []).map(p => `<span class="tag">${esc(p.name)}</span><span class="sub" style="margin-right:10px">${esc(how[p.method] || p.method)}${(p.cpes || []).length ? ' · ' + esc(p.cpes.join(', ')) : ''}</span>`).join('<br>')}</div>
+
+    <h3>Activos (${assets.length})</h3>
+    ${assets.length ? `<div class="table-wrap" style="max-height:260px"><table>
+      <thead><tr><th>Equipo</th><th>Producto detectado</th><th>Versión</th><th>Fuente</th><th>Estado</th></tr></thead>
+      <tbody>${assets.map(a => {
+        const [txt, cls] = ASSET_STATUS[a.status] || [a.status, 'other'];
+        return `<tr><td class="mono">${esc(a.asset)}</td><td>${esc(a.inventory_product || a.product)}</td><td class="mono">${esc(a.version || '—')}</td>
+          <td>${esc(SOURCE[a.source] || a.source)}${a.detail ? `<div class="sub">${esc(a.detail)}</div>` : ''}</td><td><span class="tag ${cls}">${esc(txt)}</span></td></tr>`;
+      }).join('')}</tbody></table></div>`
+      : '<div class="help">Producto vigilado sin activos en el inventario: verificar manualmente si se usa.</div>'}
+
+    <h3>Referencias</h3>
+    <div>${(t.refs || []).map(r => `<div class="sub"><a href="${esc(safeUrl(r.url))}" target="_blank" rel="noopener noreferrer">${esc(r.url)}</a> ${(r.tags || []).map(x => `<span class="tag other">${esc(x)}</span>`).join('')}</div>`).join('')
+      || '<span class="help">—</span>'}
+      <div class="sub"><a href="https://nvd.nist.gov/vuln/detail/${encodeURIComponent(t.cve_id)}" target="_blank" rel="noopener noreferrer">Ver en NVD →</a></div></div>
+
+    ${closed ? `<h3>Resolución</h3><div class="resolution">${esc(t.resolution_note)}\n\n— ${esc(t.resolved_by)} · ${fmtDate(t.resolved_at)}</div>` : ''}
+
+    <h3>${closed ? 'Reabrir o cambiar estado' : 'Actualizar / cerrar ticket'}</h3>
+    <div class="grid3">
+      <div class="field"><span class="lbl">Estado</span><select id="tk-status">${statusOptions(t.status)}</select></div>
+      <div class="field"><span class="lbl">Responsable</span><input id="tk-assigned" maxlength="120" value="${esc(t.assigned_to || '')}"/></div>
+      <div class="field"><span class="lbl">Tu nombre</span><input id="tk-actor" maxlength="120" value="${esc(actorName())}"/></div>
+    </div>
+    <div class="field" style="margin-top:10px"><span class="lbl">Cómo se mitigó / comentario</span>
+      <textarea id="tk-note" rows="3" maxlength="4000" placeholder="Ej. Se actualizó FortiOS de 7.6.7 a 7.6.9 en fortigate y morelos el 18/12."></textarea>
+      <span class="help">Obligatorio (mín. 10 caracteres) para Mitigado, No aplica o Riesgo aceptado. Los recordatorios siguen hasta cerrar el ticket.</span></div>
+    <div style="margin-top:10px;display:flex;gap:10px;align-items:center">
+      <button class="btn" onclick="saveTicketStatus()">Guardar</button>
+      <button class="btn ghost" onclick="addComment()">Solo comentar</button>
+      <span class="msg" id="tk-msg"></span>
+    </div>
+
+    <h3>Historial</h3>
+    <div>${(t.events || []).map(ev => `<div class="event"><div class="when">${fmtDate(ev.created_at)} · ${esc(ev.actor || '')} · ${esc(ev.event_type)}
+        ${ev.from_status ? ' · ' + esc(STATUSES[ev.from_status] || ev.from_status) + ' → ' + esc(STATUSES[ev.to_status] || ev.to_status) : ''}</div>
+        ${ev.note ? `<div class="note">${esc(ev.note)}</div>` : ''}</div>`).join('') || '<span class="help">—</span>'}</div>`;
+}
+
+async function saveTicketStatus() {
+  const msg = document.getElementById('tk-msg');
+  const actor = document.getElementById('tk-actor').value.trim();
+  rememberActor(actor);
+  try {
+    await api('/api/cve/tickets/status', { method: 'POST', body: {
+      ids: [currentTicket.id], status: document.getElementById('tk-status').value,
+      note: document.getElementById('tk-note').value, actor,
+      assigned_to: document.getElementById('tk-assigned').value || null } });
+    await openTicket(currentTicket.id);
+    loadTickets(); loadSummary();
+  } catch (e) { msg.textContent = e.message; msg.className = 'msg err'; }
+}
+
+async function addComment() {
+  const msg = document.getElementById('tk-msg');
+  const actor = document.getElementById('tk-actor').value.trim();
+  rememberActor(actor);
+  try {
+    await api(`/api/cve/tickets/${currentTicket.id}/comment`, { method: 'POST', body: {
+      note: document.getElementById('tk-note').value, actor } });
+    await openTicket(currentTicket.id);
+  } catch (e) { msg.textContent = e.message; msg.className = 'msg err'; }
+}
+
+// ── Productos ──────────────────────────────────────────────────────────────
+async function loadProducts() {
+  const st = document.getElementById('p-status');
+  st.textContent = 'cargando…'; st.className = 'status';
+  try { products = (await api('/api/cve/products')).products; st.textContent = `${products.length} productos`; }
+  catch (e) { products = []; st.textContent = e.message; st.className = 'status err'; }
+  const body = document.getElementById('p-body');
+  if (!products.length) { body.innerHTML = '<tr><td colspan="9" class="empty">Sin productos vigilados</td></tr>'; return; }
+  body.innerHTML = products.map(p => `
+    <tr class="click" onclick="openProduct(${p.id})" style="${p.enabled ? '' : 'opacity:.5'}">
+      <td style="color:#fff">${esc(p.name)}${p.notes ? `<div class="sub">${esc(p.notes)}</div>` : ''}</td>
+      <td>${esc(CATEGORIES[p.category] || p.category)}</td>
+      <td>${(p.cpes || []).map(c => `<span class="tag">${esc(c)}</span>`).join('')}${(p.keywords || []).map(k => `<span class="tag purple">"${esc(k)}"</span>`).join('')}</td>
+      <td class="sub">${(p.inventory_patterns || []).map(esc).join('<br>')}</td>
+      <td class="num mono">${esc(p.asset_count)}</td>
+      <td class="sub" style="max-width:220px">${(p.versions || []).slice(0, 8).map(esc).join(', ')}${(p.manual_versions || []).length ? '<br>manual: ' + p.manual_versions.map(esc).join(', ') : ''}</td>
+      <td class="mono">${p.only_kev ? '<span class="tag kev">solo KEV</span>' : (p.min_cvss != null ? '≥ ' + esc(p.min_cvss) : 'global')}</td>
+      <td class="num mono">${esc(p.open_tickets)}</td>
+      <td>${p.enabled ? '<span class="tag green">sí</span>' : '<span class="tag other">no</span>'}</td>
+    </tr>`).join('');
+}
+
+function openProduct(id, preset) {
+  const p = id ? products.find(x => x.id === id) : (preset || {});
+  document.getElementById('pf-title').textContent = id ? 'Editar producto vigilado' : 'Nuevo producto vigilado';
+  document.getElementById('pf-id').value = id || '';
+  document.getElementById('pf-name').value = p.name || '';
+  document.getElementById('pf-category').innerHTML = Object.entries(CATEGORIES)
+    .map(([k, v]) => `<option value="${esc(k)}" ${k === (p.category || 'aplicaciones') ? 'selected' : ''}>${esc(v)}</option>`).join('');
+  document.getElementById('pf-cpes').value = (p.cpes || []).join('\n');
+  document.getElementById('pf-keywords').value = (p.keywords || []).join('\n');
+  document.getElementById('pf-exclude').value = (p.exclude_keywords || []).join('\n');
+  document.getElementById('pf-patterns').value = (p.inventory_patterns || []).join('\n');
+  document.getElementById('pf-versions').value = (p.manual_versions || []).join('\n');
+  document.getElementById('pf-min').value = p.min_cvss ?? '';
+  document.getElementById('pf-only-kev').checked = !!p.only_kev;
+  document.getElementById('pf-enabled').checked = p.enabled !== false;
+  document.getElementById('pf-notes').value = p.notes || '';
+  document.getElementById('pf-delete').classList.toggle('hidden', !id);
+  document.getElementById('pf-msg').textContent = '';
+  document.getElementById('pf-cpe-results').innerHTML = '';
+  document.getElementById('pf-cpe-q').value = p.name || '';
+  document.getElementById('product-overlay').classList.remove('hidden');
+}
+function closeProduct() { document.getElementById('product-overlay').classList.add('hidden'); }
+
+async function saveProduct() {
+  const id = document.getElementById('pf-id').value;
+  const msg = document.getElementById('pf-msg');
+  const body = {
+    name: document.getElementById('pf-name').value, category: document.getElementById('pf-category').value,
+    cpes: lines(document.getElementById('pf-cpes').value), keywords: lines(document.getElementById('pf-keywords').value),
+    exclude_keywords: lines(document.getElementById('pf-exclude').value),
+    inventory_patterns: lines(document.getElementById('pf-patterns').value),
+    manual_versions: lines(document.getElementById('pf-versions').value),
+    min_cvss: document.getElementById('pf-min').value, only_kev: document.getElementById('pf-only-kev').checked,
+    enabled: document.getElementById('pf-enabled').checked, notes: document.getElementById('pf-notes').value,
+  };
+  try {
+    await api('/api/cve/products' + (id ? '/' + id : ''), { method: id ? 'PUT' : 'POST', body });
+    closeProduct(); loadProducts(); loadSummary();
+    if (!document.getElementById('tab-inventory').classList.contains('hidden')) loadInventory();
+  } catch (e) { msg.textContent = e.message; msg.className = 'msg err'; }
+}
+
+async function deleteProduct() {
+  const id = document.getElementById('pf-id').value;
+  if (!id || !confirm('¿Eliminar este producto de la vigilancia? Los tickets existentes se conservan.')) return;
+  try { await api('/api/cve/products/' + id, { method: 'DELETE' }); closeProduct(); loadProducts(); loadSummary(); }
+  catch (e) { const m = document.getElementById('pf-msg'); m.textContent = e.message; m.className = 'msg err'; }
+}
+
+async function searchCpe() {
+  const box = document.getElementById('pf-cpe-results');
+  const q = document.getElementById('pf-cpe-q').value.trim();
+  box.innerHTML = '<div class="help">buscando en NVD…</div>';
+  try {
+    const r = (await api('/api/cve/cpe-search?q=' + encodeURIComponent(q))).results;
+    box.innerHTML = r.length ? r.map(x => `<div data-cpe="${esc(x.cpe)}">${esc(x.cpe)} <span class="sub">${esc(x.title)}</span></div>`).join('')
+                             : '<div class="help">Sin resultados</div>';
+    box.querySelectorAll('[data-cpe]').forEach(el => el.onclick = () => {
+      const ta = document.getElementById('pf-cpes');
+      const cur = lines(ta.value);
+      if (!cur.includes(el.dataset.cpe)) ta.value = [...cur, el.dataset.cpe].join('\n');
+    });
+  } catch (e) { box.innerHTML = `<div class="msg err">${esc(e.message)}</div>`; }
+}
+
+// ── Inventario ─────────────────────────────────────────────────────────────
+let inventory = [];
+async function loadInventory() {
+  const st = document.getElementById('i-status');
+  st.textContent = 'cargando…'; st.className = 'status';
+  const qs = new URLSearchParams({ q: document.getElementById('i-q').value.trim(),
+                                   unwatched: document.getElementById('i-unwatched').checked ? '1' : '' });
+  try { inventory = (await api('/api/cve/inventory?' + qs)).inventory; st.textContent = `${inventory.length} productos`; }
+  catch (e) { inventory = []; st.textContent = e.message; st.className = 'status err'; }
+  const body = document.getElementById('i-body');
+  if (!inventory.length) { body.innerHTML = '<tr><td colspan="7" class="empty">Sin resultados</td></tr>'; return; }
+  body.innerHTML = inventory.map((r, i) => `
+    <tr style="${r.excluded ? 'opacity:.45' : ''}">
+      <td style="color:#fff">${esc(r.product)}</td>
+      <td>${esc(r.vendor || '—')}${r.excluded ? ' <span class="tag other">excluido</span>' : ''}</td>
+      <td>${(r.sources || []).map(s => `<span class="tag other">${esc(SOURCE[s] || s)}</span>`).join('')}</td>
+      <td class="num mono"><a href="#" onclick="event.preventDefault(); showAssets(${i})">${esc(r.assets)}</a></td>
+      <td class="sub" style="max-width:260px">${(r.versions || []).map(esc).join(', ')}</td>
+      <td>${(r.watched_by || []).map(w => `<span class="tag green">${esc(w)}</span>`).join('') || '<span class="help">—</span>'}</td>
+      <td>${(r.watched_by || []).length ? '' : `<button class="btn ghost sm" onclick="watchFromInventory(${i})">Vigilar</button>`}</td>
+    </tr>`).join('');
+}
+
+function watchFromInventory(i) {
+  const r = inventory[i];
+  openProduct(null, { name: r.product, category: 'aplicaciones', keywords: [r.product],
+                      inventory_patterns: [r.product.replace(/[%_\\]/g, m => '\\' + m)] });
+}
+
+async function showAssets(i) {
+  const r = inventory[i];
+  try {
+    const assets = (await api('/api/cve/inventory/assets?product=' + encodeURIComponent(r.product))).assets;
+    document.getElementById('ticket-overlay').classList.remove('hidden');
+    document.getElementById('ticket-modal').innerHTML = `
+      <div class="modal-head"><h2>${esc(r.product)}</h2><button class="pill" onclick="closeTicket()">Cerrar ✕</button></div>
+      <div class="table-wrap" style="margin-top:12px"><table><thead><tr><th>Equipo</th><th>Versión</th><th>Fuente</th><th>Detalle</th><th>Visto</th></tr></thead>
+      <tbody>${assets.map(a => `<tr><td class="mono">${esc(a.asset)}</td><td class="mono">${esc(a.version || '—')}</td>
+        <td>${esc(SOURCE[a.source] || a.source)}</td><td class="sub">${esc(a.detail || '')}</td><td class="sub">${fmtDate(a.last_seen)}</td></tr>`).join('')}</tbody></table></div>`;
+  } catch (e) { alert(e.message); }
+}
+
+// ── Configuración ──────────────────────────────────────────────────────────
+async function loadConfig() {
+  const c = (await api('/api/cve/config')).config;
+  document.getElementById('c-min').value = c.min_cvss;
+  document.getElementById('c-age').value = c.max_cve_age_days;
+  document.getElementById('c-lookback').value = c.initial_lookback_days;
+  for (const k of ['kev', 'critical', 'high', 'other']) document.getElementById('c-rh-' + k).value = c.reminder_hours[k];
+  document.getElementById('c-notify').checked = c.notifications_enabled;
+  document.getElementById('c-default').value = (c.recipients_default || []).join(', ');
+  document.getElementById('c-excluded').value = (c.excluded_vendors || []).join(', ');
+  document.getElementById('c-cats').innerHTML = Object.entries(CATEGORIES).map(([k, v]) => `
+    <div class="field"><span class="lbl">${esc(v)}</span>
+      <textarea data-cat="${esc(k)}" rows="2">${esc((c.recipients_by_category[k] || []).join(', '))}</textarea></div>`).join('');
+  document.getElementById('c-msg').textContent = '';
+}
+
+async function saveConfig() {
+  const msg = document.getElementById('c-msg');
+  const byCat = {};
+  document.querySelectorAll('#c-cats textarea').forEach(t => byCat[t.dataset.cat] = t.value);
+  try {
+    await api('/api/cve/config', { method: 'PUT', body: {
+      min_cvss: document.getElementById('c-min').value, max_cve_age_days: document.getElementById('c-age').value,
+      initial_lookback_days: document.getElementById('c-lookback').value,
+      reminder_hours: Object.fromEntries(['kev', 'critical', 'high', 'other'].map(k => [k, document.getElementById('c-rh-' + k).value])),
+      notifications_enabled: document.getElementById('c-notify').checked,
+      recipients_default: document.getElementById('c-default').value, recipients_by_category: byCat,
+      excluded_vendors: document.getElementById('c-excluded').value } });
+    msg.textContent = 'Configuración guardada'; msg.className = 'msg ok';
+  } catch (e) { msg.textContent = e.message; msg.className = 'msg err'; }
+}
+
+// ── Ejecución manual ───────────────────────────────────────────────────────
+async function runNow(mode) {
+  const btns = [document.getElementById('btn-poll'), document.getElementById('btn-inv')];
+  try {
+    await api('/api/cve/run', { method: 'POST', body: { mode } });
+    btns.forEach(b => b.disabled = true);
+    document.getElementById('meta').textContent = mode === 'poll' ? 'Buscando CVEs en NVD… (puede tardar unos minutos)' : 'Actualizando inventario…';
+    pollRun();
+  } catch (e) { alert(e.message); }
+}
+
+async function pollRun() {
+  const s = await api('/api/cve/run').catch(() => null);
+  if (s && s.running) { setTimeout(pollRun, 4000); return; }
+  [document.getElementById('btn-poll'), document.getElementById('btn-inv')].forEach(b => b.disabled = false);
+  await loadSummary();
+  if (s && s.result) {
+    const meta = document.getElementById('meta');
+    meta.innerHTML = esc(s.result.message || s.result.error || '') + ' · ' + meta.innerHTML;
+  }
+  loadTickets();
+}
+
+// ── Inicio ─────────────────────────────────────────────────────────────────
+document.addEventListener('keydown', e => { if (e.key === 'Escape') { closeTicket(); closeProduct(); } });
+
+(async function init() {
+  try {
+    const c = await api('/api/cve/config');
+    CATEGORIES = c.categories; STATUSES = c.statuses;
+    document.getElementById('f-category').innerHTML += Object.entries(CATEGORIES).map(([k, v]) => `<option value="${esc(k)}">${esc(v)}</option>`).join('');
+    document.getElementById('bulk-status').innerHTML = statusOptions('mitigado');
+    document.getElementById('bulk-actor').value = actorName();
+  } catch (e) { document.getElementById('meta').textContent = 'Error: ' + e.message; return; }
+  loadSummary();
+  await loadTickets();
+  const s = await api('/api/cve/run').catch(() => null);
+  if (s && s.running) { document.getElementById('btn-poll').disabled = document.getElementById('btn-inv').disabled = true; pollRun(); }
+  const tid = new URLSearchParams(location.search).get('ticket');
+  if (tid && /^\d+$/.test(tid)) openTicket(Number(tid));
+})();
+</script>
+</body>
+</html>

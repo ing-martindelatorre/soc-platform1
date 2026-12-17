@@ -85,6 +85,16 @@ enviar se reintenta en el siguiente ciclo.
 El asunto se compone como `subject [asset_name] — buzón` (el buzón solo se
 añade en alertas de antivirus con buzón resuelto).
 
+## Vigilancia de CVEs
+
+Los avisos de tickets de CVE **no** usan `alert_rules`: los envía el propio
+módulo `cve_watch` (`notify.py`) con `send_email` de este motor. Destinatarios
+por categoría del producto (`recipients_by_category` en `cve_watch_config`,
+editable en `cve_watch.html` → Configuración; respaldo `recipients_default`).
+Un correo por conjunto de destinatarios y corrida, con todos sus tickets
+nuevos/escalados o con los recordatorios vencidos. Detalle en
+[modulos.md](modulos.md#vigilancia-de-cves-appmodulescve_watch).
+
 ## Alertas de fallo de pipeline
 
 `evaluate_job_failures()` busca en `job_runs` las ejecuciones con

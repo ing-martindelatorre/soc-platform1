@@ -15,6 +15,6 @@ Convenciones del código: comentarios y docstrings en español, logger
 `"soc-platform"`, `from __future__ import annotations` y cursor
 `RealDictCursor` (las filas son diccionarios).
 
-> Estos documentos describen el estado del código a septiembre de 2026.
+> Estos documentos describen el estado del código a diciembre de 2026.
 > Si cambias un módulo, una variable o una migración, actualiza el documento
 > correspondiente en el mismo commit.

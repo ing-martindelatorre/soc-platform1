@@ -10,6 +10,7 @@ con `python -m app.cli <módulo>` o desde el scheduler. Resumen:
 | `nmap` | Binario `nmap` local | ninguna | perfiles `quick`, `full_tcp`, `perimeter`, `vuln` |
 | `fortinet` | FortiGate REST (hasta 5 equipos) | token por equipo | `config`, `logs`, `threats` |
 | `cpanel` | WHM API JSON + SSH | `WHM_API_TOKEN` + SSH | `stats`, `security`, `accounts`, `logs` |
+| `cve_watch` | NVD + CVE.org + CISA KEV + EPSS, cruzados con el inventario | `NVD_API_KEY` opcional | `inventory`, `poll`, `reminders` |
 | `ip_intel` | Shodan InternetDB + ipinfo.io | ninguna | (no es un pipeline) |
 
 Variables de cada módulo: [variables-entorno.md](variables-entorno.md).
@@ -248,6 +249,71 @@ el scheduler (`exec_report_job`).
 - Las traducciones a lenguaje no técnico (`FORTI_CATEGORIES`,
   `SENTINEL_CLASSES`, `VIRUS_FAMILIES`, `NMAP_SERVICES`, `PIRACY_PATTERN`) están
   al inicio del archivo; amplíalas ahí.
+
+## Vigilancia de CVEs (`app/modules/cve_watch`)
+
+Búsqueda proactiva de vulnerabilidades publicadas que afectan a tecnología que
+usamos. Cada CVE que nos afecta abre un **ticket** que se recuerda por correo
+hasta que alguien lo cierra explicando cómo lo mitigó. Panel: `cve_watch.html`.
+
+| Archivo | Qué hace |
+|---|---|
+| `inventory.py` | Arma `tech_inventory`: SO (`/agents`) y aplicaciones instaladas (`/installed-applications`) de SentinelOne, servicios de Nmap (30 días), firmware FortiOS de cada FortiGate y versión de cPanel. Si una fuente falla, conserva lo anterior de esa fuente |
+| `nvd.py` | API 2.0 de NVD (CVEs modificados por ventana `lastModified`, por id y diccionario CPE), registro del CNA en CVE.org y EPSS de FIRST |
+| `matcher.py` | Decide si un CVE nos afecta (funciones puras, probadas en `tests/test_cve_watch.py`) |
+| `tickets.py` | Productos vigilados, tickets, historial y agregados del panel |
+| `notify.py` | Correos agrupados por destinatarios (nuevos, escalados, recordatorios) |
+| `seeds.py` | Lista inicial de productos vigilados (se inserta si la tabla está vacía) |
+| `api.py` | API `/api/cve/*` que usa `dashboard/server.py` |
+| `service.py` | Orquesta los modos `inventory`, `poll` y `reminders` |
+
+**Productos vigilados** (`cve_watch_products`, editables en el panel). Cada uno
+dice cómo reconocerlo en NVD (`cpes` tipo `sap:business_one*`, `keywords`,
+`exclude_keywords`) y en el inventario (`inventory_patterns` ILIKE; con `!`
+excluyen, p. ej. `!%Native Client%`). `min_cvss` cambia el umbral global y
+`only_kev` solo abre tickets de CVEs explotados activamente. La lista inicial
+salió del inventario real; MySQL y Java (Oracle) quedan **desactivados**.
+
+**Cómo se decide** (`matcher.match_cve`):
+
+1. **Por CPE**: algún `vendor:product` vulnerable del CVE coincide con un
+   producto vigilado. Luego se compara la versión de cada activo con los rangos
+   de NVD (`versionStart*/End*`; una versión exacta `10.0` cubre `10.0.x`).
+   Si el CPE y el activo traen números distintos de edición (`windows_server_2019`
+   frente a "Windows Server 2022"), ese activo no cuenta.
+2. **Por palabra clave**: solo si NVD aún no asignó CPEs, o si los CPEs son del
+   mismo proveedor (los CVEs de IIS/HTTP.sys llegan con CPEs de Windows). Sin
+   CPEs se confirma con el **registro del CNA en CVE.org** (proveedor/producto
+   y rangos de versión): "PostgreSQL Anonymizer" no cuenta como PostgreSQL. Los
+   rangos del fabricante (CNA) mandan sobre los de terceros (ADP). Si CVE.org
+   no identifica el producto, queda como coincidencia "sin verificar".
+3. Si **todos** los activos quedan fuera de rango, se descarta. Activos sin
+   versión (p. ej. Windows: S1 solo da el build) quedan "verificar versión".
+4. Abre ticket si está en **CISA KEV** o su CVSS ≥ umbral (global 7.0;
+   Windows y Office 9.0, SQL Server 8.8, Chrome/Edge solo KEV) y se publicó
+   (o entró a KEV) en los últimos `max_cve_age_days` (60). Un ticket existente
+   siempre se actualiza; si sube de prioridad o entra a KEV, se avisa.
+
+**Modos**:
+
+- `poll`: revisa los CVEs modificados desde `last_poll_end` (con 15 min de
+  traslape; la primera vez, `initial_lookback_days`). Además, como respaldo,
+  revisa los KEV recientes que mencionan algo vigilado. Usa un *advisory lock*
+  para no correr dos veces a la vez (scheduler y botón del panel).
+- `inventory`: reconstruye `tech_inventory` (~12 s).
+- `reminders`: reenvía los tickets abiertos cuyo último aviso venció según
+  `reminder_hours` (KEV/crítica 24 h, alta 72 h, resto 168 h). Los tickets que
+  no se pudieron avisar (sin destinatarios o SMTP caído) salen aquí como nuevos.
+
+Simulación sin escribir tickets ni enviar correos:
+
+```bash
+python -m app.cli cve_watch --mode poll --dry-run --lookback-days 7
+```
+
+Sin `NVD_API_KEY` NVD admite ~5 peticiones cada 30 s (el cliente espera 6.5 s
+entre peticiones). Una corrida horaria normal tarda menos de 1 min; la primera
+(7 días, ~8 000 CVEs) unos 2 min.
 
 ## Cómo añadir un módulo nuevo
 

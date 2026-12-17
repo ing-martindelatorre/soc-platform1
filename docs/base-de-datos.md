@@ -46,6 +46,7 @@ idempotente.
 | 028 | `nmap_vulnerabilities` (CVEs reales y vulnerabilidades confirmadas por NSE) |
 | 029 | Regla de alerta `nmap` / `kev` (vulnerabilidades CISA KEV) |
 | 030 | Índices parciales `idx_forti_threats_traffic_time` y `idx_forti_threats_webfilter_time` en `fortinet_threats` para la vista de destinos de tráfico. En una BD existente créalos con `CREATE INDEX CONCURRENTLY` (≈1 min cada uno, sin bloquear inserciones) |
+| 031 | `cve_watch_config`, `cve_watch_products`, `tech_inventory`, `cve_tickets`, `cve_ticket_events` (vigilancia de CVEs) |
 
 ## Tablas por dominio
 
@@ -139,6 +140,28 @@ vista "Destinos de tráfico" salen de `webfilter` (sin bytes) y el volumen, de
   `status` = `sent | failed`). Se borra en cascada con el reporte.
 
 Sin política de retención: son una fila por mes.
+
+### Vigilancia de CVEs
+
+- `cve_watch_config`: una sola fila (`id = 1`): `min_cvss`, `max_cve_age_days`,
+  `initial_lookback_days`, `reminder_hours` (JSONB por prioridad),
+  `recipients_default`, `recipients_by_category` (JSONB), `excluded_vendors`,
+  `notifications_enabled` y `last_poll_end` (hasta dónde se revisó NVD).
+- `cve_watch_products`: productos vigilados (CPEs, palabras clave, patrones de
+  inventario, umbral, `only_kev`). Se siembra desde `seeds.py` si está vacía.
+- `tech_inventory`: inventario de tecnología, único por
+  `(source, asset, product, version)`. Se reconstruye en cada corrida de
+  inventario (borra lo que ya no aparece en la fuente).
+- `cve_tickets`: un ticket por CVE (`cve_id` único) con CVSS, KEV, EPSS,
+  productos (`matched_products`) y activos (`affected_assets`) en JSONB, y el
+  estado `abierto | en_proceso | mitigado | no_aplica | riesgo_aceptado`.
+  Cerrar exige `resolution_note` y `resolved_by`. `last_notified_at` y
+  `notify_count` controlan los recordatorios.
+- `cve_ticket_events`: historial (creado, estado, comentario, notificado,
+  recordatorio, escalado, actualizado, sin_coincidencia). Se borra en cascada.
+
+Sin política de retención: los tickets son el registro de auditoría de la
+remediación.
 
 ### Reputación de IPs
 

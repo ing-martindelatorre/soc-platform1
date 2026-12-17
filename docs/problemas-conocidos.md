@@ -112,11 +112,10 @@ vez en `load.py`. `insert_snyk_findings` consulta las columnas reales de la
 tabla, lo que sugiere que ya hubo desajustes de esquema. Conviene mover todo
 a migraciones.
 
-### 9. CLI incompleto
+### 9. CLI incompleto (resuelto)
 
-`python -m app.cli` no acepta `--mode threats` (`choices` solo incluye
-`config`, `logs`, `stats`, `security`, `accounts`), aunque Fortinet lo
-soporta. El CLI también pasa `mode="config"` por defecto a todos los módulos.
+Desde diciembre 2026 el CLI acepta `--mode threats` y solo pasa `mode` si se
+indica, así que cada módulo usa su propio modo por defecto.
 
 ## Prioridad baja
 

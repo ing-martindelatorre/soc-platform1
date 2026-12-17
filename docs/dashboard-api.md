@@ -23,6 +23,7 @@ HTTP y muestra una advertencia al arrancar.
 | `fortinet_traffic_dashboard.html` | Destinos de tráfico: a qué sitios (dominios del webfilter agrupados por dominio base y marca: Google, Facebook…), apps, IPs destino (con organización de `ip_reputation_cache`), países y equipos internos sale el tráfico; pestaña de detalle con las últimas 300 conexiones y exportación CSV. Filtros por destino y por origen, clic para profundizar. Parámetros `?device=&hours=24\|168&q=&src=&tab=`. Consulta en vivo `/api/fortinet/traffic` |
 | `snyk_dashboard.html` | Vulnerabilidades por repositorio y aplicación, con descarte. Solo muestra los repos en scope (`ambiente=produccion`, leídos de `repos_snyk_batch.txt`); los hallazgos de repos fuera de scope siguen en BD pero no se muestran. El resumen por proyecto y el detalle por aplicación listan siempre todos los repos en scope con un estado (`con hallazgos`, `limpio` con ceros, `pending` si nunca se ha escaneado, `error`, `sin proyecto soportado`) calculado del último registro en `snyk_scan_runs` |
 | `cpanel_dashboard.html` | Estado del servidor, correo, spam y virus, cuentas |
+| `cve_watch.html` | Vigilancia de CVEs: tickets (filtros, detalle con activos e historial, cierre individual o masivo con explicación obligatoria), productos vigilados (alta/edición con buscador de CPE en NVD), inventario detectado («Vigilar») y configuración (umbrales, recordatorios, destinatarios por categoría). `?ticket=<id>` abre un ticket (lo usan los correos). Consulta en vivo `/api/cve/*` |
 | `config.html` | Login y panel de configuración (reglas, intervalos, log de alertas) |
 
 Los HTML `*_output.html` y `fortinet_dashboard_<equipo>.html` los **genera**
@@ -97,6 +98,19 @@ sesión (`401` si falta).
 | PUT | `/api/config/exec-reports-config` | `{"enabled", "recipients", "send_day", "send_hour"}` del envío automático |
 | DELETE | `/api/config/exec-reports/<id>` | Elimina un reporte y su historial de envíos |
 | GET | `/api/fortinet/traffic` | Destinos de tráfico Fortinet (`dashboard/fortinet_traffic.py`). Parámetros: `hours` (`24` o `168`; otro valor → 24), `device` (nombre seguro del equipo; `400` si no existe), `q` (busca en dominio, URL, categoría, app, IP, país o servicio destino) y `src` (IP, nombre, equipo o usuario origen), ambos de hasta 100 caracteres. Devuelve `kpis`, `sites`, `categories`, `apps`, `destinations`, `countries`, `sources` y `recent`. Respuestas en caché 90 s por combinación de filtros; 7 días de todos los equipos tarda ~15 s la primera vez |
+| GET | `/api/cve/summary` | KPIs de la vigilancia de CVEs (abiertos, KEV, críticos, KEV vencidos, cerrados 30 d, última búsqueda, inventario) |
+| GET | `/api/cve/tickets` | Tickets. Parámetros: `status` (`open` por defecto, `closed`, `all` o un estado), `priority`, `category`, `q` |
+| GET | `/api/cve/tickets/<id>` | Detalle con `events` (historial) |
+| POST | `/api/cve/tickets/status` | `{"ids": [..], "status", "note", "actor", "assigned_to"}`; cerrar (`mitigado`, `no_aplica`, `riesgo_aceptado`) exige `note` de 10+ caracteres. Reabrir borra la resolución |
+| POST | `/api/cve/tickets/<id>/comment` | `{"note", "actor"}` |
+| GET/POST | `/api/cve/products` | Lista (con activos, versiones y tickets abiertos) / crea un producto vigilado |
+| PUT/DELETE | `/api/cve/products/<id>` | Edita / elimina (los tickets se conservan) |
+| GET | `/api/cve/inventory` | Inventario agregado por producto (`q`, `unwatched=1`) con `watched_by` |
+| GET | `/api/cve/inventory/assets?product=` | Equipos de un producto del inventario |
+| GET | `/api/cve/cpe-search?q=` | Busca `vendor:product` en el diccionario CPE de NVD |
+| GET/PUT | `/api/cve/config` | Configuración de la vigilancia (y categorías/estados en el GET) |
+| POST | `/api/cve/run` | `{"mode": "poll|inventory|reminders"}`; ejecuta en un hilo del dashboard (`409` si ya hay una en curso) |
+| GET | `/api/cve/run` | Estado de la última ejecución manual |
 
 ### Reportes ejecutivos
 

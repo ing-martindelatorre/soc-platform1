@@ -92,11 +92,14 @@ python -m app.cli cpanel --mode logs
 python -m app.cli sentinel --date-from 2026-09-01T00:00:00Z --date-to 2026-09-10T00:00:00Z
 ```
 
-El modo `threats` de Fortinet no está en las opciones del CLI; para
-ejecutarlo:
+Sin `--mode` cada módulo usa su propio modo por defecto (`fortinet` →
+`config`, `cpanel` → `stats`, `cve_watch` → `poll`).
 
 ```bash
-python -c "from app.pipeline.runner import run_module; print(run_module('fortinet', mode='threats'))"
+python -m app.cli fortinet --mode threats
+python -m app.cli cve_watch --mode inventory
+python -m app.cli cve_watch --mode poll --dry-run --lookback-days 7   # simulación
+python -m app.cli cve_watch --mode reminders
 ```
 
 ### Actualizar los repos y escanear con Snyk
