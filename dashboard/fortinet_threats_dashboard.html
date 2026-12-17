@@ -191,6 +191,7 @@
         <button class="period-btn active" id="btn-24h" onclick="setPeriod('24h')">24 horas</button>
         <button class="period-btn" id="btn-7d"  onclick="setPeriod('7d')">7 días</button>
       </div>
+      <a id="traffic-link" href="fortinet_traffic_dashboard.html" style="font-family:'JetBrains Mono',monospace;font-size:10px;padding:8px 12px;border:1px solid var(--blue);border-radius:4px;color:var(--blue);text-decoration:none;text-transform:uppercase;letter-spacing:.06em">🌐 Destinos de tráfico</a>
       <div class="badge" id="device-badge">Leviathan SOC</div>
     </div>
   </div>
@@ -321,6 +322,8 @@ const JSON_FILES = DEVICE_PARAM ? {
   '24h': 'fortinet_threats_data.json',
   '7d':  'fortinet_threats_data_7d.json',
 };
+
+if (DEVICE_PARAM) document.getElementById('traffic-link').href = 'fortinet_traffic_dashboard.html?device=' + encodeURIComponent(DEVICE_PARAM);
 
 // Badge de dispositivo + selector
 document.getElementById('device-badge').textContent = DEVICE_PARAM ? DEVICE_LABEL : 'Leviathan SOC';

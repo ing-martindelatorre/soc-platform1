@@ -20,7 +20,7 @@ from collections import Counter
 from datetime import datetime, timezone, timedelta
 from http.server import SimpleHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
-from urllib.parse import quote
+from urllib.parse import parse_qs, quote, urlparse
 
 try:
     from dotenv import load_dotenv
@@ -1332,6 +1332,39 @@ class SOCHandler(SimpleHTTPRequestHandler):
                 self._send_json({"ok": True, "reports": reports, "config": dict(cfg) if cfg else None})
             except Exception as e:
                 self._send_json({"ok": False, "error": str(e)}, 500)
+
+        elif path == "/api/fortinet/traffic":
+            # Destinos de tráfico (sitios, apps, IPs, países, equipos) — ver dashboard/fortinet_traffic.py
+            if not self._require_auth():
+                return
+            qs = parse_qs(urlparse(self.path).query)
+            arg = lambda k: (qs.get(k) or [""])[0]
+            try:
+                hours = int(arg("hours") or 24)
+            except ValueError:
+                hours = 24
+            # ?device= llega como nombre "seguro" (minúsculas, _); se mapea a un device_name real
+            device_name = None
+            if arg("device"):
+                wanted = arg("device").lower()
+                device_name = next(
+                    (d for d in get_active_fortinet_devices()
+                     if d.lower().replace(" ", "_").replace("-", "_") == wanted),
+                    None,
+                )
+                if device_name is None:
+                    self._send_json({"ok": False, "error": "Dispositivo desconocido"}, 400)
+                    return
+            try:
+                from dashboard.fortinet_traffic import build_traffic_destinations
+                data = build_traffic_destinations(
+                    db_connect, hours=hours, device_name=device_name,
+                    q=arg("q"), src=arg("src"),
+                )
+                self._send_json({"ok": True, **data})
+            except Exception as e:
+                print(f"[fortinet-traffic] ERROR: {e}")
+                self._send_json({"ok": False, "error": "Error al consultar el tráfico"}, 500)
 
         elif path.startswith("/api/config/exec-reports/") and path.endswith("/html"):
             if not self._require_auth():

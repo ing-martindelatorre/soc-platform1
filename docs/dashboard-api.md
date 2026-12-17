@@ -20,6 +20,7 @@ HTTP y muestra una advertencia al arrancar.
 | `nmap_dashboard_output.html` | Vulnerabilidades reales (CVE, KEV, confirmadas por NSE), activos, servicios y hallazgos de exposición (generado desde `nmap_dashboard.html`) |
 | `fortinet_dashboard_output.html` y `fortinet_dashboard_<equipo>.html` | Configuración y políticas por FortiGate |
 | `fortinet_threats_dashboard.html` | Amenazas: tráfico, eventos, webfilter, IPS, VPN y antivirus (`?device=<equipo>`; 24 h y 7 d) |
+| `fortinet_traffic_dashboard.html` | Destinos de tráfico: a qué sitios (dominios del webfilter agrupados por dominio base y marca: Google, Facebook…), apps, IPs destino (con organización de `ip_reputation_cache`), países y equipos internos sale el tráfico; pestaña de detalle con las últimas 300 conexiones y exportación CSV. Filtros por destino y por origen, clic para profundizar. Parámetros `?device=&hours=24\|168&q=&src=&tab=`. Consulta en vivo `/api/fortinet/traffic` |
 | `snyk_dashboard.html` | Vulnerabilidades por repositorio y aplicación, con descarte. Solo muestra los repos en scope (`ambiente=produccion`, leídos de `repos_snyk_batch.txt`); los hallazgos de repos fuera de scope siguen en BD pero no se muestran. El resumen por proyecto y el detalle por aplicación listan siempre todos los repos en scope con un estado (`con hallazgos`, `limpio` con ceros, `pending` si nunca se ha escaneado, `error`, `sin proyecto soportado`) calculado del último registro en `snyk_scan_runs` |
 | `cpanel_dashboard.html` | Estado del servidor, correo, spam y virus, cuentas |
 | `config.html` | Login y panel de configuración (reglas, intervalos, log de alertas) |
@@ -95,6 +96,7 @@ sesión (`401` si falta).
 | POST | `/api/config/exec-reports/<id>/send` | `{"recipients": "a@x.com, b@x.com"}`; envía el reporte por SMTP |
 | PUT | `/api/config/exec-reports-config` | `{"enabled", "recipients", "send_day", "send_hour"}` del envío automático |
 | DELETE | `/api/config/exec-reports/<id>` | Elimina un reporte y su historial de envíos |
+| GET | `/api/fortinet/traffic` | Destinos de tráfico Fortinet (`dashboard/fortinet_traffic.py`). Parámetros: `hours` (`24` o `168`; otro valor → 24), `device` (nombre seguro del equipo; `400` si no existe), `q` (busca en dominio, URL, categoría, app, IP, país o servicio destino) y `src` (IP, nombre, equipo o usuario origen), ambos de hasta 100 caracteres. Devuelve `kpis`, `sites`, `categories`, `apps`, `destinations`, `countries`, `sources` y `recent`. Respuestas en caché 90 s por combinación de filtros; 7 días de todos los equipos tarda ~15 s la primera vez |
 
 ### Reportes ejecutivos
 

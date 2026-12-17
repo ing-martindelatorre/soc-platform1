@@ -1,0 +1,502 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="utf-8"/>
+  <meta name="viewport" content="width=device-width, initial-scale=1"/>
+  <title>Fortinet Tráfico — SOC Platform</title>
+  <link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;700&family=Syne:wght@400;700;800&display=swap" rel="stylesheet"/>
+  <style>
+    :root {
+      --bg: #060910; --surface: #0c1320; --border: #182436; --text: #c8d6e8; --muted: #3d5470;
+      --dim: #6c84a3; --accent: #00d4ff; --orange: #ff8c42; --green: #00e676; --red: #ff4d6d;
+      --yellow: #ffd166; --purple: #bd93f9;
+    }
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    body { font-family: 'Syne', sans-serif; background: var(--bg); color: var(--text); min-height: 100vh; padding: 28px; }
+    .wrap { max-width: 1500px; margin: 0 auto; }
+    .mono { font-family: 'JetBrains Mono', monospace; }
+
+    .header { display: flex; justify-content: space-between; align-items: flex-end; gap: 16px; flex-wrap: wrap;
+              margin-bottom: 20px; padding-bottom: 18px; border-bottom: 1px solid var(--border); }
+    .header h1 { font-size: 28px; font-weight: 800; color: #fff; letter-spacing: -0.5px; }
+    .header h1 span { color: var(--accent); }
+    .header p { font-family: 'JetBrains Mono', monospace; font-size: 12px; color: var(--muted); margin-top: 6px; }
+    .header-right { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
+    .pill { font-family: 'JetBrains Mono', monospace; font-size: 10px; padding: 6px 12px; border: 1px solid var(--border);
+            border-radius: 4px; color: var(--dim); text-decoration: none; text-transform: uppercase; letter-spacing: .06em;
+            background: transparent; cursor: pointer; }
+    .pill:hover { color: var(--text); }
+    .pill.active { border-color: var(--accent); color: var(--accent); }
+    .seg { display: flex; background: var(--surface); border: 1px solid var(--border); border-radius: 8px; overflow: hidden; }
+    .seg button { font-family: 'JetBrains Mono', monospace; font-size: 11px; font-weight: 700; padding: 8px 16px; cursor: pointer;
+                  color: var(--dim); border: none; background: transparent; text-transform: uppercase; letter-spacing: .08em; }
+    .seg button.active { background: var(--accent); color: #000; }
+
+    .filters { display: flex; gap: 10px; align-items: center; flex-wrap: wrap; background: var(--surface);
+               border: 1px solid var(--border); border-radius: 10px; padding: 12px 14px; margin-bottom: 16px; }
+    .filters label { font-family: 'JetBrains Mono', monospace; font-size: 10px; color: var(--dim); text-transform: uppercase; letter-spacing: .08em; }
+    .filters input { font-family: 'JetBrains Mono', monospace; font-size: 12px; background: var(--bg); color: var(--text);
+                     border: 1px solid var(--border); border-radius: 6px; padding: 8px 10px; width: 260px; }
+    .filters input:focus { outline: none; border-color: var(--accent); }
+    .btn { font-family: 'JetBrains Mono', monospace; font-size: 11px; font-weight: 700; padding: 8px 14px; border-radius: 6px;
+           border: 1px solid var(--accent); background: var(--accent); color: #000; cursor: pointer; text-transform: uppercase; }
+    .btn.ghost { background: transparent; color: var(--accent); }
+    .status { font-family: 'JetBrains Mono', monospace; font-size: 11px; color: var(--dim); margin-left: auto; }
+    .status.err { color: var(--red); }
+
+    .kpi-grid { display: grid; grid-template-columns: repeat(6, 1fr); gap: 12px; margin-bottom: 16px; }
+    .kpi { background: var(--surface); border: 1px solid var(--border); border-radius: 12px; padding: 16px; position: relative; overflow: hidden; }
+    .kpi::after { content: ''; position: absolute; top: 0; left: 0; right: 0; height: 2px; background: var(--accent); opacity: .45; }
+    .kpi.red::after { background: var(--red); } .kpi.green::after { background: var(--green); } .kpi.purple::after { background: var(--purple); }
+    .kpi-label { font-family: 'JetBrains Mono', monospace; font-size: 10px; color: var(--dim); text-transform: uppercase; letter-spacing: .08em; margin-bottom: 8px; }
+    .kpi-value { font-size: 28px; font-weight: 800; color: #fff; line-height: 1.1; }
+    .kpi-sub { font-family: 'JetBrains Mono', monospace; font-size: 10px; color: var(--dim); margin-top: 6px; }
+
+    .tabs { display: flex; gap: 2px; border-bottom: 1px solid var(--border); margin-bottom: 14px; flex-wrap: wrap; }
+    .tab { font-family: 'JetBrains Mono', monospace; font-size: 11px; padding: 9px 16px; cursor: pointer; color: var(--dim);
+           border-bottom: 2px solid transparent; text-transform: uppercase; letter-spacing: .06em; }
+    .tab:hover { color: var(--text); }
+    .tab.active { color: var(--accent); border-bottom-color: var(--accent); }
+    .tab .count { color: var(--muted); margin-left: 4px; }
+
+    .layout { display: grid; grid-template-columns: 1fr 320px; gap: 16px; }
+    .panel { background: var(--surface); border: 1px solid var(--border); border-radius: 12px; padding: 18px; }
+    .panel-head { display: flex; justify-content: space-between; align-items: center; margin-bottom: 12px; gap: 10px; }
+    .panel-title { font-family: 'JetBrains Mono', monospace; font-size: 11px; color: var(--accent); text-transform: uppercase; letter-spacing: .1em; }
+    .panel-title::before { content: '// '; color: var(--muted); }
+    .hint { font-family: 'JetBrains Mono', monospace; font-size: 10px; color: var(--dim); }
+
+    .table-wrap { overflow-x: auto; max-height: 68vh; overflow-y: auto; }
+    table { width: 100%; border-collapse: collapse; font-size: 12px; }
+    th { font-family: 'JetBrains Mono', monospace; font-size: 10px; color: var(--dim); text-transform: uppercase; letter-spacing: .06em;
+         text-align: left; padding: 8px 10px; border-bottom: 1px solid var(--border); position: sticky; top: 0; background: var(--surface);
+         cursor: pointer; white-space: nowrap; user-select: none; }
+    th.num, td.num { text-align: right; }
+    th .arrow { color: var(--accent); }
+    td { padding: 7px 10px; border-bottom: 1px solid rgba(24,36,54,.6); vertical-align: top; }
+    td.mono, td .mono { font-family: 'JetBrains Mono', monospace; font-size: 11px; }
+    tr.click { cursor: pointer; }
+    tr.click:hover td { background: rgba(0,212,255,.05); }
+    .sub { color: var(--dim); font-size: 10px; font-family: 'JetBrains Mono', monospace; margin-top: 3px; word-break: break-all; }
+    .tag { display: inline-block; font-family: 'JetBrains Mono', monospace; font-size: 10px; padding: 2px 7px; border-radius: 4px;
+           background: rgba(0,212,255,.08); color: var(--accent); margin: 0 4px 3px 0; white-space: nowrap; }
+    .tag.brand { background: rgba(189,147,249,.12); color: var(--purple); }
+    .tag.red { background: rgba(255,77,109,.1); color: var(--red); }
+    .tag.green { background: rgba(0,230,118,.08); color: var(--green); }
+    .bar { height: 4px; background: var(--border); border-radius: 2px; margin-top: 4px; min-width: 80px; overflow: hidden; }
+    .bar > div { height: 100%; background: var(--accent); border-radius: 2px; }
+
+    .bar-list { display: flex; flex-direction: column; gap: 9px; }
+    .bar-item { cursor: pointer; }
+    .bar-item:hover .bar-label span:first-child { color: var(--accent); }
+    .bar-label { display: flex; justify-content: space-between; gap: 8px; font-family: 'JetBrains Mono', monospace; font-size: 11px; }
+    .bar-label span:last-child { color: var(--dim); white-space: nowrap; }
+
+    .empty { color: var(--dim); font-family: 'JetBrains Mono', monospace; font-size: 12px; text-align: center; padding: 24px 0; }
+    .foot { text-align: center; font-family: 'JetBrains Mono', monospace; font-size: 11px; color: var(--muted); padding: 20px 0 4px; }
+    .hidden { display: none; }
+
+    @media (max-width: 1100px) {
+      .kpi-grid { grid-template-columns: repeat(3, 1fr); }
+      .layout { grid-template-columns: 1fr; }
+    }
+  </style>
+</head>
+<body>
+<div class="wrap">
+
+  <div class="header">
+    <div>
+      <h1>FORTINET <span>TRÁFICO</span> · DESTINOS</h1>
+      <p>A qué sitios, aplicaciones, IPs y países sale el tráfico de la red</p>
+    </div>
+    <div class="header-right">
+      <div id="device-selector" style="display:flex;gap:6px;flex-wrap:wrap"></div>
+      <div class="seg">
+        <button id="btn-24" onclick="setHours(24)">24 horas</button>
+        <button id="btn-168" onclick="setHours(168)">7 días</button>
+      </div>
+      <a class="pill" id="threats-link" href="fortinet_threats_dashboard.html">⚠️ Amenazas</a>
+      <a class="pill" href="index.html">← SOC</a>
+    </div>
+  </div>
+
+  <form class="filters" onsubmit="applyFilters(event)">
+    <label for="f-q">Destino</label>
+    <input id="f-q" maxlength="100" placeholder="dominio, app, IP o país (ej. facebook)"/>
+    <label for="f-src">Origen</label>
+    <input id="f-src" maxlength="100" placeholder="IP, equipo o usuario (ej. 192.168.1.20)"/>
+    <button class="btn" type="submit">Buscar</button>
+    <button class="btn ghost" type="button" onclick="clearFilters()">Limpiar</button>
+    <span class="status" id="status">cargando…</span>
+  </form>
+
+  <div class="kpi-grid" id="kpis"></div>
+
+  <div class="tabs" id="tabs"></div>
+
+  <div class="layout">
+    <div class="panel">
+      <div class="panel-head">
+        <div class="panel-title" id="table-title">—</div>
+        <div style="display:flex;gap:10px;align-items:center">
+          <span class="hint" id="table-hint"></span>
+          <button class="pill" type="button" onclick="exportCsv()">⬇ CSV</button>
+        </div>
+      </div>
+      <div class="table-wrap"><table id="main-table"></table></div>
+    </div>
+    <div style="display:flex;flex-direction:column;gap:16px">
+      <div class="panel">
+        <div class="panel-head"><div class="panel-title">Categorías web</div></div>
+        <div class="bar-list" id="categories"></div>
+      </div>
+      <div class="panel">
+        <div class="panel-head"><div class="panel-title">Países por volumen</div></div>
+        <div class="bar-list" id="countries-side"></div>
+      </div>
+    </div>
+  </div>
+
+  <div class="foot">
+    SOC Platform · Fortinet · Dominios desde los logs de Web Filter (peticiones) · Apps, IPs y bytes desde el tráfico forward ·
+    Solo se registra lo que el FortiGate envía a su log de memoria
+  </div>
+</div>
+
+<script>
+// ─── Estado (en la URL para poder compartir la vista) ──────────────────────────
+const params = new URLSearchParams(location.search);
+const state = {
+  device: params.get('device') || '',
+  hours:  params.get('hours') === '168' ? 168 : 24,
+  q:      params.get('q') || '',
+  src:    params.get('src') || '',
+  tab:    params.get('tab') || 'sites',
+  sort:   {},
+};
+let DATA = null;
+let loadSeq = 0;
+const REFRESH_MS = 120000;
+
+// ─── Utils ─────────────────────────────────────────────────────────────────────
+function esc(s) {
+  return String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+}
+function fmtBytes(b) {
+  b = Number(b) || 0;
+  const u = ['B','KB','MB','GB','TB'];
+  let i = 0;
+  while (b >= 1024 && i < u.length - 1) { b /= 1024; i++; }
+  return (i === 0 ? b : b.toFixed(b >= 100 ? 0 : 1)) + ' ' + u[i];
+}
+function fmtNum(n) { return (Number(n) || 0).toLocaleString('es-MX'); }
+function fmtDate(s) {
+  if (!s) return '—';
+  const d = new Date(String(s).replace(' ', 'T'));
+  return isNaN(d) ? esc(s) : d.toLocaleString('es-MX', {day:'2-digit', month:'short', hour:'2-digit', minute:'2-digit'});
+}
+function bar(v, max, color) {
+  const pct = max > 0 ? Math.max(2, Math.round(v / max * 100)) : 0;
+  return `<div class="bar"><div style="width:${pct}%;${color ? 'background:' + color : ''}"></div></div>`;
+}
+function syncUrl() {
+  const p = new URLSearchParams();
+  if (state.device) p.set('device', state.device);
+  if (state.hours !== 24) p.set('hours', state.hours);
+  if (state.q) p.set('q', state.q);
+  if (state.src) p.set('src', state.src);
+  if (state.tab !== 'sites') p.set('tab', state.tab);
+  history.replaceState(null, '', location.pathname + (p.toString() ? '?' + p : ''));
+}
+
+// ─── Definición de pestañas / tablas ───────────────────────────────────────────
+// Cada columna: key (para ordenar/CSV), label, num, render(row, max)
+const TABS = {
+  sites: {
+    label: 'Sitios web', title: 'Sitios web visitados (por dominio)',
+    hint: 'Clic en un sitio para ver quién lo visita',
+    rows: d => d.sites, defaultSort: 'hits',
+    onClick: r => drill('q', r.domain),
+    cols: [
+      {key: 'domain', label: 'Sitio', render: r => `<div class="mono" style="color:#fff">${esc(r.domain)}</div>
+          <div class="sub">${r.top_hosts.map(esc).join(' · ')}${r.subdomains > 5 ? ` · +${r.subdomains - 5}` : ''}</div>`},
+      {key: 'brand', label: 'Servicio', render: r => r.brand ? `<span class="tag brand">${esc(r.brand)}</span>` : '<span class="hint">—</span>'},
+      {key: 'categories', label: 'Categoría', render: r => r.categories.map(c => `<span class="tag">${esc(c)}</span>`).join('') || '<span class="hint">—</span>', csv: r => r.categories.join('; ')},
+      {key: 'hits', label: 'Peticiones', num: true, render: (r, m) => `<span class="mono">${fmtNum(r.hits)}</span>${bar(r.hits, m.hits)}`},
+      {key: 'blocked', label: 'Bloqueadas', num: true, render: r => r.blocked ? `<span class="tag red">${fmtNum(r.blocked)}</span>` : '<span class="hint">0</span>'},
+      {key: 'users', label: 'Equipos', num: true, render: r => `<span class="mono">${fmtNum(r.users)}</span>`},
+      {key: 'last_seen', label: 'Último', render: r => `<span class="mono">${fmtDate(r.last_seen)}</span>`},
+    ],
+  },
+  apps: {
+    label: 'Aplicaciones', title: 'Aplicaciones (App Control) por volumen',
+    hint: 'Clic en una app para filtrar',
+    rows: d => d.apps, defaultSort: 'bytes',
+    onClick: r => r.app !== '(sin identificar)' && drill('q', r.app),
+    cols: [
+      {key: 'app', label: 'Aplicación', render: r => `<span class="mono" style="color:#fff">${esc(r.app)}</span>`},
+      {key: 'sessions', label: 'Sesiones', num: true, render: r => `<span class="mono">${fmtNum(r.sessions)}</span>`},
+      {key: 'sent', label: '↑ Enviado', num: true, render: r => `<span class="mono">${fmtBytes(r.sent)}</span>`},
+      {key: 'rcvd', label: '↓ Recibido', num: true, render: r => `<span class="mono">${fmtBytes(r.rcvd)}</span>`},
+      {key: 'bytes', label: 'Total', num: true, render: (r, m) => `<span class="mono">${fmtBytes(r.bytes)}</span>${bar(r.bytes, m.bytes)}`},
+      {key: 'users', label: 'Equipos', num: true, render: r => `<span class="mono">${fmtNum(r.users)}</span>`},
+      {key: 'blocked', label: 'Denegadas', num: true, render: r => r.blocked ? `<span class="tag red">${fmtNum(r.blocked)}</span>` : '<span class="hint">0</span>'},
+    ],
+  },
+  destinations: {
+    label: 'IPs destino', title: 'IPs destino por volumen',
+    hint: 'Organización desde la caché de reputación (ip_intel)',
+    rows: d => d.destinations, defaultSort: 'bytes',
+    onClick: r => drill('q', r.dstip),
+    cols: [
+      {key: 'dstip', label: 'IP destino', render: r => `<div class="mono" style="color:#fff">${esc(r.dstip)}</div>${r.rdns ? `<div class="sub">${esc(r.rdns)}</div>` : ''}`},
+      {key: 'org', label: 'Organización', render: r => r.org ? `<span class="tag brand">${esc(r.org)}</span>` : '<span class="hint">—</span>'},
+      {key: 'country', label: 'País', render: r => `<span class="mono">${esc(r.country || '—')}</span>`},
+      {key: 'app', label: 'App / servicio', render: r => `<span class="mono">${esc(r.app || r.service || '—')}</span>${r.port ? `<div class="sub">puerto ${esc(r.port)}</div>` : ''}`},
+      {key: 'sessions', label: 'Sesiones', num: true, render: r => `<span class="mono">${fmtNum(r.sessions)}</span>`},
+      {key: 'bytes', label: 'Total', num: true, render: (r, m) => `<span class="mono">${fmtBytes(r.bytes)}</span>${bar(r.bytes, m.bytes)}`},
+      {key: 'users', label: 'Equipos', num: true, render: r => `<span class="mono">${fmtNum(r.users)}</span>`},
+    ],
+  },
+  countries: {
+    label: 'Países', title: 'Países destino',
+    hint: 'Clic en un país para filtrar',
+    rows: d => d.countries, defaultSort: 'bytes',
+    onClick: r => r.country !== 'Desconocido' && drill('q', r.country),
+    cols: [
+      {key: 'country', label: 'País', render: r => `<span class="mono" style="color:#fff">${esc(r.country)}</span>`},
+      {key: 'sessions', label: 'Sesiones', num: true, render: r => `<span class="mono">${fmtNum(r.sessions)}</span>`},
+      {key: 'sent', label: '↑ Enviado', num: true, render: r => `<span class="mono">${fmtBytes(r.sent)}</span>`},
+      {key: 'rcvd', label: '↓ Recibido', num: true, render: r => `<span class="mono">${fmtBytes(r.rcvd)}</span>`},
+      {key: 'bytes', label: 'Total', num: true, render: (r, m) => `<span class="mono">${fmtBytes(r.bytes)}</span>${bar(r.bytes, m.bytes)}`},
+      {key: 'users', label: 'Equipos', num: true, render: r => `<span class="mono">${fmtNum(r.users)}</span>`},
+    ],
+  },
+  sources: {
+    label: 'Equipos', title: 'Equipos internos con más tráfico',
+    hint: 'Clic en un equipo para ver a dónde se conecta',
+    rows: d => d.sources, defaultSort: 'bytes', keepApiOrder: true,
+    onClick: r => drill('src', r.srcip),
+    cols: [
+      {key: 'srcip', label: 'IP origen', render: r => `<span class="mono" style="color:#fff">${esc(r.srcip)}</span>`},
+      {key: 'user_hostname', label: 'Equipo', render: r => `<span class="mono">${esc(r.user_hostname || r.srcname || '—')}</span>`},
+      {key: 'user_email', label: 'Usuario', render: r => `<span class="mono">${esc(r.user_email || '—')}</span>`},
+      {key: 'sessions', label: 'Sesiones', num: true, render: r => `<span class="mono">${fmtNum(r.sessions)}</span>`},
+      {key: 'sent', label: '↑ Enviado', num: true, render: r => `<span class="mono">${fmtBytes(r.sent)}</span>`},
+      {key: 'rcvd', label: '↓ Recibido', num: true, render: r => `<span class="mono">${fmtBytes(r.rcvd)}</span>`},
+      {key: 'bytes', label: 'Total', num: true, render: (r, m) => `<span class="mono">${fmtBytes(r.bytes)}</span>${bar(r.bytes, m.bytes)}`},
+      {key: 'web_hits', label: 'Peticiones web', num: true, render: r => `<span class="mono">${fmtNum(r.web_hits)}</span>${r.web_hosts ? `<div class="sub">${fmtNum(r.web_hosts)} sitios</div>` : ''}`},
+      {key: 'web_blocked', label: 'Web bloq.', num: true, render: r => r.web_blocked ? `<span class="tag red">${fmtNum(r.web_blocked)}</span>` : '<span class="hint">0</span>'},
+    ],
+  },
+  recent: {
+    label: 'Detalle', title: 'Últimas conexiones registradas',
+    hint: 'Últimos 300 registros (web + tráfico) con los filtros aplicados',
+    rows: d => d.recent, defaultSort: 'collected_at',
+    cols: [
+      {key: 'collected_at', label: 'Fecha', render: r => `<span class="mono">${esc(r.log_date || '')} ${esc(r.log_time || '')}</span>`},
+      {key: 'kind', label: 'Tipo', render: r => `<span class="tag ${r.kind === 'web' ? '' : 'brand'}">${r.kind === 'web' ? 'web' : 'tráfico'}</span>`},
+      {key: 'srcip', label: 'Origen', render: r => `<div class="mono">${esc(r.srcip || '—')}</div>${r.user_hostname || r.user_email ? `<div class="sub">${esc(r.user_hostname || '')} ${esc(r.user_email || '')}</div>` : ''}`},
+      {key: 'destination', label: 'Destino', render: r => `<div class="mono" style="color:#fff">${esc(r.destination || '—')}</div>${r.kind === 'web' && r.detail ? `<div class="sub">${esc(r.detail)}</div>` : ''}`},
+      {key: 'category', label: 'Categoría / app', render: r => `<span class="mono">${esc(r.category || '—')}</span>`},
+      {key: 'dstip', label: 'IP / país', render: r => `<span class="mono">${esc(r.dstip || '—')}</span><div class="sub">${esc(r.dstcountry || '')}</div>`},
+      {key: 'action', label: 'Acción', render: r => {
+          const a = String(r.action || '');
+          const bad = /block|deny|drop/i.test(a);
+          return a ? `<span class="tag ${bad ? 'red' : 'green'}">${esc(a)}</span>` : '<span class="hint">—</span>';
+      }},
+      {key: 'bytes', label: 'Bytes', num: true, render: r => r.bytes == null ? '<span class="hint">—</span>' : `<span class="mono">${fmtBytes(r.bytes)}</span>`},
+    ],
+  },
+};
+
+// ─── Render ────────────────────────────────────────────────────────────────────
+function renderKpis(d) {
+  const k = d.kpis;
+  const items = [
+    ['Sesiones', fmtNum(k.sessions), `${fmtNum(k.blocked_sessions)} denegadas`, ''],
+    ['Datos transferidos', fmtBytes(k.bytes_sent + k.bytes_rcvd), `↑ ${fmtBytes(k.bytes_sent)} · ↓ ${fmtBytes(k.bytes_rcvd)}`, 'green'],
+    ['Sitios (dominios)', fmtNum(k.domains), `${fmtNum(k.hostnames)} subdominios`, 'purple'],
+    ['Peticiones web', fmtNum(k.web_requests), `${fmtNum(k.web_blocked)} bloqueadas`, 'red'],
+    ['IPs destino', fmtNum(k.dst_ips), 'distintas', ''],
+    ['Equipos origen', fmtNum(k.sources), 'IPs internas', ''],
+  ];
+  document.getElementById('kpis').innerHTML = items.map(([l, v, s, c]) =>
+    `<div class="kpi ${c}"><div class="kpi-label">${l}</div><div class="kpi-value">${v}</div><div class="kpi-sub">${s}</div></div>`).join('');
+}
+
+function renderTabs() {
+  document.getElementById('tabs').innerHTML = Object.entries(TABS).map(([id, t]) => {
+    const n = DATA ? (t.rows(DATA) || []).length : 0;
+    return `<div class="tab ${state.tab === id ? 'active' : ''}" onclick="switchTab('${id}')">${t.label}<span class="count">${n}</span></div>`;
+  }).join('');
+}
+
+function sortedRows(t) {
+  const rows = [...(t.rows(DATA) || [])];
+  const s = state.sort[state.tab] || {key: t.defaultSort, dir: -1};
+  if (!state.sort[state.tab] && t.keepApiOrder) return {rows, s: {key: null, dir: -1}};
+  rows.sort((a, b) => {
+    let x = a[s.key], y = b[s.key];
+    if (Array.isArray(x)) x = x.join(','); if (Array.isArray(y)) y = y.join(',');
+    if (typeof x === 'number' || typeof y === 'number') return ((x || 0) - (y || 0)) * s.dir;
+    return String(x ?? '').localeCompare(String(y ?? '')) * s.dir;
+  });
+  return {rows, s};
+}
+
+function renderTable() {
+  const t = TABS[state.tab];
+  document.getElementById('table-title').textContent = t.title;
+  document.getElementById('table-hint').textContent = t.hint;
+  const table = document.getElementById('main-table');
+  if (!DATA) { table.innerHTML = ''; return; }
+  const {rows, s} = sortedRows(t);
+  const max = {};
+  t.cols.filter(c => c.num).forEach(c => { max[c.key] = Math.max(0, ...rows.map(r => Number(r[c.key]) || 0)); });
+
+  const head = '<thead><tr>' + t.cols.map(c =>
+    `<th class="${c.num ? 'num' : ''}" onclick="sortBy('${c.key}')">${c.label}${s.key === c.key ? ` <span class="arrow">${s.dir < 0 ? '▼' : '▲'}</span>` : ''}</th>`
+  ).join('') + '</tr></thead>';
+  const body = rows.length
+    ? rows.map((r, i) => `<tr class="${t.onClick ? 'click' : ''}" data-i="${i}">` +
+        t.cols.map(c => `<td class="${c.num ? 'num' : ''}">${c.render(r, max)}</td>`).join('') + '</tr>').join('')
+    : `<tr><td colspan="${t.cols.length}"><div class="empty">Sin registros para este periodo / filtro</div></td></tr>`;
+  table.innerHTML = head + '<tbody>' + body + '</tbody>';
+  if (t.onClick) {
+    table.querySelectorAll('tbody tr.click').forEach(tr => tr.addEventListener('click', () => t.onClick(rows[+tr.dataset.i])));
+  }
+}
+
+function renderBarList(id, items, labelKey, valueKey, fmt, onClick, color) {
+  const el = document.getElementById(id);
+  if (!items.length) { el.innerHTML = '<div class="empty">Sin datos</div>'; return; }
+  const max = Math.max(...items.map(x => Number(x[valueKey]) || 0));
+  el.innerHTML = items.map((x, i) => `<div class="bar-item" data-i="${i}">
+      <div class="bar-label"><span>${esc(x[labelKey])}</span><span>${fmt(x)}</span></div>${bar(x[valueKey], max, color)}</div>`).join('');
+  el.querySelectorAll('.bar-item').forEach(b => b.addEventListener('click', () => onClick(items[+b.dataset.i])));
+}
+
+function renderSide(d) {
+  renderBarList('categories', d.categories.slice(0, 15), 'category', 'hits',
+    x => `${fmtNum(x.hits)}${x.blocked ? ` · ${fmtNum(x.blocked)} bloq.` : ''}`,
+    x => x.category !== 'Sin categoría' && drill('q', x.category), 'var(--purple)');
+  renderBarList('countries-side', d.countries.slice(0, 12), 'country', 'bytes',
+    x => fmtBytes(x.bytes), x => x.country !== 'Desconocido' && drill('q', x.country), 'var(--green)');
+}
+
+function renderAll() {
+  renderTabs();
+  if (!DATA) return;
+  renderKpis(DATA);
+  renderTable();
+  renderSide(DATA);
+}
+
+// ─── Acciones ──────────────────────────────────────────────────────────────────
+function switchTab(id) { state.tab = id; syncUrl(); renderTabs(); renderTable(); }
+function sortBy(key) {
+  const cur = state.sort[state.tab] || {key: TABS[state.tab].defaultSort, dir: -1};
+  state.sort[state.tab] = {key, dir: cur.key === key ? -cur.dir : -1};
+  renderTable();
+}
+function setHours(h) { state.hours = h; syncUrl(); markControls(); load(); }
+function drill(field, value) {
+  if (!value) return;
+  state[field] = String(value);
+  // Al filtrar por origen lo útil es ver a qué sitios va; al filtrar por destino, quién va
+  if (field === 'src') state.tab = 'sites';
+  else if (state.tab === 'sites' || state.tab === 'countries') state.tab = 'sources';
+  document.getElementById('f-q').value = state.q;
+  document.getElementById('f-src').value = state.src;
+  syncUrl(); load();
+  window.scrollTo({top: 0, behavior: 'smooth'});
+}
+function applyFilters(ev) {
+  ev.preventDefault();
+  state.q = document.getElementById('f-q').value.trim();
+  state.src = document.getElementById('f-src').value.trim();
+  syncUrl(); load();
+}
+function clearFilters() {
+  state.q = state.src = '';
+  document.getElementById('f-q').value = document.getElementById('f-src').value = '';
+  syncUrl(); load();
+}
+function markControls() {
+  document.getElementById('btn-24').classList.toggle('active', state.hours === 24);
+  document.getElementById('btn-168').classList.toggle('active', state.hours === 168);
+}
+
+function exportCsv() {
+  if (!DATA) return;
+  const t = TABS[state.tab];
+  const {rows} = sortedRows(t);
+  const cell = v => {
+    let s = Array.isArray(v) ? v.join('; ') : String(v ?? '');
+    if (/^[=+\-@\t\r]/.test(s)) s = "'" + s;   // evita inyección de fórmulas en Excel
+    return '"' + s.replace(/"/g, '""') + '"';
+  };
+  const lines = [t.cols.map(c => cell(c.label)).join(',')]
+    .concat(rows.map(r => t.cols.map(c => cell(c.csv ? c.csv(r) : r[c.key])).join(',')));
+  const blob = new Blob(['﻿' + lines.join('\n')], {type: 'text/csv;charset=utf-8'});
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(blob);
+  a.download = `fortinet_trafico_${state.tab}_${state.device || 'todos'}_${state.hours}h.csv`;
+  a.click();
+  URL.revokeObjectURL(a.href);
+}
+
+// ─── Carga ─────────────────────────────────────────────────────────────────────
+async function load() {
+  const seq = ++loadSeq;
+  const st = document.getElementById('status');
+  st.className = 'status';
+  st.textContent = state.hours === 168 ? 'consultando 7 días… (puede tardar unos segundos)' : 'consultando…';
+  const p = new URLSearchParams({hours: state.hours});
+  if (state.device) p.set('device', state.device);
+  if (state.q) p.set('q', state.q);
+  if (state.src) p.set('src', state.src);
+  try {
+    const res = await fetch('/api/fortinet/traffic?' + p, {credentials: 'same-origin'});
+    if (res.status === 401) { location.href = '/config.html?next=' + encodeURIComponent(location.pathname + location.search); return; }
+    const d = await res.json();
+    if (seq !== loadSeq) return;  // llegó una respuesta vieja
+    if (!d.ok) throw new Error(d.error || 'error');
+    DATA = d;
+    const filt = [d.filters.q && `destino "${d.filters.q}"`, d.filters.src && `origen "${d.filters.src}"`].filter(Boolean).join(' · ');
+    st.textContent = `${filt ? filt + ' · ' : ''}actualizado ${d.generated_at} (${d.query_seconds}s)`;
+    renderAll();
+  } catch (e) {
+    if (seq !== loadSeq) return;
+    st.className = 'status err';
+    st.textContent = 'Error: ' + e.message;
+  }
+}
+
+// Selector de dispositivos (mismo origen que el dashboard de amenazas)
+fetch('soc_status.json?t=' + Date.now()).then(r => r.json()).then(st => {
+  const devs = Object.values(st).filter(v => v && v.device_name && v.dashboard_url && String(v.dashboard_url).startsWith('fortinet_threats_dashboard'));
+  const link = (safe, label) => {
+    const p = new URLSearchParams(); if (safe) p.set('device', safe); if (state.hours !== 24) p.set('hours', state.hours);
+    return `<a class="pill ${state.device === safe ? 'active' : ''}" href="fortinet_traffic_dashboard.html${p.toString() ? '?' + p : ''}">${esc(label)}</a>`;
+  };
+  document.getElementById('device-selector').innerHTML = link('', 'Todos') +
+    devs.map(v => link(v.device_name.toLowerCase().replace(/ /g, '_').replace(/-/g, '_'), v.device_name)).join('');
+}).catch(() => {});
+
+if (state.device) {
+  document.getElementById('threats-link').href = 'fortinet_threats_dashboard.html?device=' + encodeURIComponent(state.device);
+  document.title = `${state.device.replace(/_/g, ' ')} — Fortinet Tráfico`;
+}
+if (!TABS[state.tab]) state.tab = 'sites';
+document.getElementById('f-q').value = state.q;
+document.getElementById('f-src').value = state.src;
+markControls();
+renderTabs();
+load();
+setInterval(load, REFRESH_MS);
+</script>
+</body>
+</html>

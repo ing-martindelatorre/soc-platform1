@@ -297,6 +297,7 @@
       </div>
       <div id="forti-threats-links" style="margin-top:10px;display:flex;flex-direction:column;gap:6px">
         <a href="fortinet_threats_dashboard.html" style="color:var(--accent);font-size:12px;text-decoration:none;padding:4px 10px;border:1px solid rgba(0,212,255,0.3);border-radius:6px;display:flex;justify-content:space-between">⚠️ Todos los dispositivos<span>Ver →</span></a>
+        <a href="fortinet_traffic_dashboard.html" style="color:var(--accent);font-size:12px;text-decoration:none;padding:4px 10px;border:1px solid rgba(0,212,255,0.3);border-radius:6px;display:flex;justify-content:space-between">🌐 Destinos de tráfico (sitios, apps, IPs)<span>Ver →</span></a>
       </div>
       <div class="card-update" id="upd-fortinet-threats">—</div>
     </div>
@@ -527,7 +528,8 @@ async function loadStatus() {
         const icon = v.status === 'ok' ? '⚠️' : '⚠';
         return `<a href="${v.dashboard_url}" style="color:${color};font-size:12px;text-decoration:none;padding:4px 10px;border:1px solid ${border};border-radius:6px;display:flex;justify-content:space-between">${icon} ${v.device_name}<span>Ver →</span></a>`;
       }).join('');
-      threatsLinksEl.innerHTML = globalLink + devLinks;
+      const trafficLink = `<a href="fortinet_traffic_dashboard.html" style="color:var(--accent);font-size:12px;text-decoration:none;padding:4px 10px;border:1px solid rgba(0,212,255,0.3);border-radius:6px;display:flex;justify-content:space-between">🌐 Destinos de tráfico (sitios, apps, IPs)<span>Ver →</span></a>`;
+      threatsLinksEl.innerHTML = globalLink + trafficLink + devLinks;
     }
 
     // SNYK

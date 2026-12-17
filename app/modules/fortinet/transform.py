@@ -206,6 +206,9 @@ def transform_threats(data: Dict[str, Any]) -> Dict[str, Any]:
             "action":       entry.get("action"),
             "app":          entry.get("app"),
             "apprisk":      entry.get("apprisk"),
+            # Dominio cuando el FortiGate lo resuelve (inspección SSL / app control);
+            # lo usa la vista "Destinos de tráfico" del dashboard
+            "hostname":     entry.get("hostname"),
             "service":      entry.get("service"),
             "policyname":   entry.get("policyname"),
             "sentbyte":     entry.get("sentbyte"),

@@ -45,6 +45,7 @@ idempotente.
 | 027 | `executive_report_config`, `executive_reports`, `executive_report_sends` (reportes ejecutivos mensuales) |
 | 028 | `nmap_vulnerabilities` (CVEs reales y vulnerabilidades confirmadas por NSE) |
 | 029 | Regla de alerta `nmap` / `kev` (vulnerabilidades CISA KEV) |
+| 030 | Índices parciales `idx_forti_threats_traffic_time` y `idx_forti_threats_webfilter_time` en `fortinet_threats` para la vista de destinos de tráfico. En una BD existente créalos con `CREATE INDEX CONCURRENTLY` (≈1 min cada uno, sin bloquear inserciones) |
 
 ## Tablas por dominio
 
@@ -107,6 +108,11 @@ retención propia: se borra en cascada con el activo.
 
 Las columnas `user_email`, `user_hostname`, `sender` y `recipient` resuelven el
 buzón afectado en detecciones de antivirus sobre POP3, IMAP o SMTP.
+
+Para `traffic`, `hostname` solo viene cuando el FortiGate resuelve el dominio
+(inspección SSL o app control); se guarda desde el 2026-11. Los dominios de la
+vista "Destinos de tráfico" salen de `webfilter` (sin bytes) y el volumen, de
+`traffic` (`app`, `dstip`, `sentbyte`, `rcvdbyte`).
 
 ### cPanel / WHM
 

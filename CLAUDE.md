@@ -117,7 +117,7 @@ Create a `.env` in the project root (never commit it). There is no `.env.example
 
 ## Database Migrations
 
-SQL migrations are in `sql/`, numbered `001_` through `029_`. There is no migration runner: Docker applies them only when the data volume is first created (`./sql` is mounted in `docker-entrypoint-initdb.d`); on an existing database apply new ones manually, in order, via psql or pgAdmin. Make new migrations idempotent and use the next free number. Note: `snyk_scan_runs` and `snyk_account_state` are created at runtime by `ensure_snyk_tables()` in `app/modules/snyk/load.py`, not by a migration.
+SQL migrations are in `sql/`, numbered `001_` through `030_`. There is no migration runner: Docker applies them only when the data volume is first created (`./sql` is mounted in `docker-entrypoint-initdb.d`); on an existing database apply new ones manually, in order, via psql or pgAdmin. Make new migrations idempotent and use the next free number. Note: `snyk_scan_runs` and `snyk_account_state` are created at runtime by `ensure_snyk_tables()` in `app/modules/snyk/load.py`, not by a migration.
 
 ## Gotchas
 
